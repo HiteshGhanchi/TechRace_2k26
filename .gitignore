@@ -1,0 +1,55 @@
+# =========================
+# GLOBAL OS FILES
+# =========================
+.DS_Store
+Thumbs.db
+
+# =========================
+# NODE JS BACKEND (techrace_backend)
+# =========================
+# 1. The Secrets (Crucial)
+techrace_backend/.env
+techrace_backend/.env.*
+!techrace_backend/.env.example  # Keep the example file so you know what keys are needed
+
+# 2. Dependencies & Logs
+techrace_backend/node_modules/
+techrace_backend/npm-debug.log*
+techrace_backend/yarn-debug.log*
+techrace_backend/yarn-error.log*
+
+# 3. Build Outputs
+techrace_backend/dist/
+techrace_backend/build/
+techrace_backend/coverage/
+
+# =========================
+# FLUTTER APP (techrace)
+# =========================
+# 1. Flutter/Dart/Pub internal
+techrace/.dart_tool/
+techrace/.flutter-plugins
+techrace/.flutter-plugins-dependencies
+techrace/.pub-cache/
+techrace/.pub/
+techrace/build/
+techrace/lib/firebase_options.dart 
+
+# 2. Android Secrets & Build
+techrace/android/local.properties
+techrace/android/key.properties
+techrace/android/*.jks
+techrace/android/*.keystore
+techrace/android/app/google-services.json  # Firebase Secrets
+
+# 3. iOS Secrets & Build
+techrace/ios/Flutter/Generated.xcconfig
+techrace/ios/Flutter/flutter_export_environment.sh
+techrace/ios/Runner/GoogleService-Info.plist  # Firebase Secrets
+techrace/ios/.generated/
+techrace/ios/Pods/
+
+# 4. IDE Settings
+.idea/
+.vscode/
+*.iml

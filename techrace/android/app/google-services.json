@@ -1,0 +1,49 @@
+{
+  "project_info": {
+    "project_number": "415256639606",
+    "firebase_url": "https://techrace2k26-default-rtdb.asia-southeast1.firebasedatabase.app",
+    "project_id": "techrace2k26",
+    "storage_bucket": "techrace2k26.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:415256639606:android:3b38386a190c4097b00757",
+        "android_client_info": {
+          "package_name": "com.example.techrace"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCJR3GXEmKF71LS9bsa9b9B_AuTV8gNhXw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:415256639606:android:dca32ac873f3ae82b00757",
+        "android_client_info": {
+          "package_name": "com.example.techrace.volunteer"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCJR3GXEmKF71LS9bsa9b9B_AuTV8gNhXw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
