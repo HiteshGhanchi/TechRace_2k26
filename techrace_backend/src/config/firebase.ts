@@ -3,7 +3,6 @@ import dotenv from 'dotenv';
 
 dotenv.config();
 
-// Initialize the app ONLY ONCE
 if (!admin.apps.length) {
   try {
     admin.initializeApp({

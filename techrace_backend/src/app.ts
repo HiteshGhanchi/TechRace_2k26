@@ -2,18 +2,21 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import authRoutes from './routes/authRoutes';
+import userRoutes from './routes/userRoutes';
+import gameRoutes from './routes/gameRoutes';
+import adminRoutes from './routes/adminRoutes';
 
 const app = express();
 
-// Middleware
-app.use(cors()); // Allow Flutter app to connect
-app.use(helmet()); // Security headers
-app.use(express.json()); // Parse JSON bodies
+app.use(cors()); 
+app.use(helmet()); // Security headers -> OWASP compliance
+app.use(express.json()); 
 
-// Routes
-app.use('/api', authRoutes);
+app.use('/api/auth', authRoutes);
+app.use('/api/user', userRoutes);
+app.use('/api/game', gameRoutes);   
+app.use('/api/admin', adminRoutes);
 
-// Health Check (For you to test in browser)
 app.get('/', (req, res) => {
   res.send('Techrace 2026 Backend System: ONLINE');
 });

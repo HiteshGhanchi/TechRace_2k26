@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
 import 'core/config/app_config.dart';
 
-class TechRaceApp extends StatelessWidget {
-  // Pass the starting screen dynamically (Splash for Users, Login for Admins)
-  final Widget home;
+// let's try to read the code for a newbie guys
 
-  const TechRaceApp({super.key, required this.home});
+class TechRaceApp extends StatelessWidget {
+  final Widget home; // I have made a variable of type Widget called home, which is immutable after being set in constructor or even declared once.
+
+  const TechRaceApp({super.key, required this.home}); // constructor to initialize the home variable
+  // super.key is used to pass the key to the parent class StatelessWidget, which does not require a key but it's a good practice to include it for widget identification.
 
   @override
   Widget build(BuildContext context) {
