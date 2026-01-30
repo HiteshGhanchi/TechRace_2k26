@@ -1,60 +1,109 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
+import 'package:http/http.dart' as http;
+import 'package:firebase_database/firebase_database.dart'; 
+import 'dart:convert';
+import '../../../core/services/storage_service.dart';
 import '../views/clue_validator_view.dart';
 import '../views/desk_view.dart'; 
 
 class VolunteerAuthController extends GetxController {
-  final clueNoController = TextEditingController();
+  final idController = TextEditingController();
   final passwordController = TextEditingController();
 
   var isLoading = false.obs;
   var isPasswordHidden = true.obs;
 
+  @override
+  void onInit() {
+    super.onInit();
+    _fetchBaseUrl(); 
+  }
+
   void togglePasswordView() => isPasswordHidden.value = !isPasswordHidden.value;
 
-  // --- 1. LOGIN AS CLUE VALIDATOR (BYPASS MODE) ---
-  void loginAsClueValidator() async {
-    String clueNoStr = clueNoController.text.trim();
-    
-    // Simple Validation: Just ensure they entered a station number
-    if (clueNoStr.isEmpty) {
-      Get.snackbar("Error", "Please enter the Station/Clue Number", 
-        backgroundColor: Colors.red, colorText: Colors.white);
+  Future<void> _fetchBaseUrl() async {
+    try {
+      final ref = FirebaseDatabase.instance.ref("base_url");
+      final snapshot = await ref.get();
+      if (snapshot.exists) {
+        String url = snapshot.value.toString();
+        if (url.endsWith("/")) url = url.substring(0, url.length - 1);
+        StorageService.to.writeBaseUrl(url);
+        print("🌍 VOLUNTEER: Base URL set to $url");
+      }
+    } catch (e) {
+      print("⚠️ VOLUNTEER: Firebase URL fetch failed, using fallback.");
+    }
+  }
+
+  void login() async {
+    String id = idController.text.trim();
+    String password = passwordController.text.trim();
+
+    if (id.isEmpty || password.isEmpty) {
+      Get.snackbar("Error", "Enter ID & Password", backgroundColor: Colors.red, colorText: Colors.white);
       return;
     }
 
-    int clueNo = int.tryParse(clueNoStr) ?? 0;
-
     isLoading.value = true;
-    await Future.delayed(Duration(milliseconds: 500)); // Fake loading
-    isLoading.value = false;
+    
+    // 1. GET URL
+    String baseUrl = StorageService.to.getBaseUrl();
+    String fullUrl = '$baseUrl/admin/login';
+    
+    print("🚀 CONNECTING TO: $fullUrl"); // DEBUG LOG
 
-    // SAVE SESSION (So the validator knows which station it is)
-    final box = GetStorage();
-    box.write('isVolunteer', true);
-    box.write('clueNo', clueNo); 
+    try {
+      var response = await http.post(
+        Uri.parse(fullUrl), 
+        headers: {"Content-Type": "application/json"},
+        body: jsonEncode({ "cid": id, "password": password }),
+      );
 
-    Get.snackbar("Dev Mode", "Logged in as Station #$clueNo (Auth Bypassed)", 
-      backgroundColor: Colors.amber, colorText: Colors.black);
+      print("📥 STATUS: ${response.statusCode}"); // DEBUG LOG
+      print("📥 BODY: ${response.body}");         // DEBUG LOG
 
-    // Navigate
-    Get.offAll(() => ClueValidatorView());
-  }
+      // 2. CHECK STATUS FIRST
+      if (response.statusCode != 200 && response.statusCode != 401) {
+        throw "Server Error: ${response.statusCode}";
+      }
 
-  // --- 2. LOGIN AS DESK (BYPASS MODE) ---
-  void loginAsDesk() async {
-    isLoading.value = true;
-    await Future.delayed(Duration(milliseconds: 500));
-    isLoading.value = false;
+      // 3. SAFE DECODE
+      var data;
+      try {
+        data = jsonDecode(response.body);
+      } catch (e) {
+        throw "Bad Response (Not JSON). Server sent: ${response.body}";
+      }
 
-    final box = GetStorage();
-    box.write('isVolunteer', true);
-    box.write('isDesk', true);
+      if (response.statusCode == 200 && data['status'] == "1") {
+        String token = data['token'];
+        String role = data['role'] ?? "volunteer";
+        
+        StorageService.to.writeToken(token); 
+        
+        final box = GetStorage();
+        box.write('isVolunteer', true);
+        box.write('role', role);
 
-    Get.snackbar("Dev Mode", "Logged in as Desk (Auth Bypassed)", 
-      backgroundColor: Colors.amber, colorText: Colors.black);
+        if (role == 'admin') {
+          Get.offAll(() => DeskView());
+        } else {
+          int clueId = int.tryParse(id) ?? 0;
+          box.write('clueNo', clueId); 
+          Get.offAll(() => ClueValidatorView());
+        }
+      } else {
+        Get.snackbar("Failed", data['message'] ?? "Unknown Error", backgroundColor: Colors.red, colorText: Colors.white);
+      }
 
-    Get.offAll(() => DeskView()); 
+    } catch (e) {
+      print("❌ CRITICAL ERROR: $e");
+      Get.snackbar("Connection Error", e.toString(), backgroundColor: Colors.red, colorText: Colors.white);
+    } finally {
+      isLoading.value = false;
+    }
   }
 }

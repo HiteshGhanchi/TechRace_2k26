@@ -84,6 +84,8 @@ class TimersView extends StatelessWidget {
 
                     // 3. PASSIVE UNLOCKS (Hints)
                     // Showing them always (or conditionally)
+                    // Note: accessing .value here means it reads ONCE on build. 
+                    // The CircularCountDownTimer handles the countdown itself.
                     _buildTimerCard(
                       title: "HINT 1 UNLOCK",
                       duration: controller.hint1UnlockTime.value,
@@ -91,7 +93,9 @@ class TimersView extends StatelessWidget {
                       icon: Icons.lock_clock,
                       isSimple: true,
                     ),
+                    
                     SizedBox(height: 10.h),
+                    
                     _buildTimerCard(
                       title: "HINT 2 UNLOCK",
                       duration: controller.hint2UnlockTime.value,
@@ -117,6 +121,7 @@ class TimersView extends StatelessWidget {
     bool isCritical = false,
     bool isSimple = false,
   }) {
+    // If duration is 0, we can adjust logic (timer finishes instantly)
     return Container(
       margin: EdgeInsets.only(bottom: 15.h),
       padding: EdgeInsets.all(16.w),
@@ -181,6 +186,10 @@ class TimersView extends StatelessWidget {
             isReverse: true,
             isReverseAnimation: true,
             autoStart: true,
+            // Optional: Handle what happens when timer ends
+            onComplete: () {
+               // You can add a callback here if you want UI to change
+            },
           ),
         ],
       ),

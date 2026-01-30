@@ -18,7 +18,8 @@ class ClueValidatorView extends StatelessWidget {
       resizeToAvoidBottomInset: true, // Keybaord pushes UI up
       appBar: AppBar(
         title: Text(
-          "STATION #${controller.assignedClueNo}", 
+          // only show the first two charcteerts or the first chacater, remove teh last character
+          "STATION #${controller.assignedClueNo.toString().substring(0, controller.assignedClueNo.toString().length - 1)}", 
           style: GoogleFonts.orbitron(color: Colors.white, fontWeight: FontWeight.bold)
         ),
         backgroundColor: Colors.transparent,

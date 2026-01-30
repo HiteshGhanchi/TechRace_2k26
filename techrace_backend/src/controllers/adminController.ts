@@ -1,37 +1,38 @@
 import { Request, Response } from 'express';
 import { rtdb, db } from '../config/firebase';
 import jwt from 'jsonwebtoken';
+import { getDistance } from 'geolib';
 
 const generateNewPassword = () => {
   return Math.floor(100 + Math.random() * 900).toString(); // e.g., "452"
 };
 
-/**
-  API: POST /api/admin/login
-  Input: { "cid": "11", "password": "112" }
-  Output: { "status": "1", "message": "Admin login.", "token": token, "role": "volunteer" }
- */
-
 export const adminLogin = async (req: Request, res: Response) => {
   try {
-    const { cid, password } = req.body; // cid can be "0" (Admin) or "11" (Volunteer)
+    console.log("Admin Login Attempt:", req.body);
+    const { cid, password } = req.body;
 
-    if (!cid || !password) {
+    // 1. Validate Input
+    if (cid === undefined || !password) {
       return res.status(400).json({ status: "0", message: "Missing CID or Password" });
     }
 
-    // 1. Fetch the Credentials Document
+    // 2. Fetch Credentials
     const credsRef = db.collection('admin_access').doc('credentials');
     const doc = await credsRef.get();
 
     if (!doc.exists) {
-      return res.status(500).json({ status: "0", message: "System Config Missing (Credentials DB)" });
+      // Create default if missing (Prevents crash if you forgot to make the DB entry)
+      await credsRef.set({ "0": "admin123" });
+      return res.status(500).json({ status: "0", message: "System Config Missing (Created Default)" });
     }
 
     const data = doc.data();
-    const storedPassword = data ? data[cid] : null;
+    
+    // SAFETY FIX: Convert cid to string to match Firestore keys
+    const cidStr = String(cid); 
+    const storedPassword = data ? data[cidStr] : null;
 
-    // 2. Validate User
     if (!storedPassword) {
       return res.status(401).json({ status: "0", message: "Invalid ID" });
     }
@@ -40,34 +41,28 @@ export const adminLogin = async (req: Request, res: Response) => {
       return res.status(401).json({ status: "0", message: "Invalid Password" });
     }
 
-    // 3. SECURITY: ROTATE PASSWORD IMMEDIATELY
-    // The old password ("112") is destroyed. A new one ("884") is created.
+    // 3. Password Rotation (Warning: This changes the password every time!)
+    // If you are testing, you might want to COMMENT THIS OUT temporarily.
     const newPassword = generateNewPassword();
-
     await credsRef.update({
-      [cid]: newPassword
+      [cidStr]: newPassword
     });
 
-    console.log(`[Security] Password for ID ${cid} rotated from ${storedPassword} to ${newPassword}`);
+    console.log(`[Security] Password for ID ${cidStr} rotated: ${storedPassword} -> ${newPassword}`);
 
-    // 4. Generate Token
-    // We give role 'admin' if cid is "0", else 'volunteer'
-    const role = cid === "0" ? "admin" : "volunteer";
+    const role = cidStr === "0" ? "admin" : "volunteer";
     
     const token = jwt.sign(
-      { vid: cid, role: role }, 
+      { vid: cidStr, role: role }, 
       process.env.JWT_SECRET || 'secret', 
       { expiresIn: '12h' }
     );
 
-    // 5. Success Response
     res.json({
       status: "1",
-      message: "Access Granted. Password has been rotated.",
+      message: "Access Granted",
       token: token,
-      role: role,
-      // Optional: You can send the new password back if the user needs to know it for next time
-      // next_password: newPassword 
+      role: role
     });
 
   } catch (error) {
@@ -125,6 +120,189 @@ export const checkInTeam = async (req: Request, res: Response) => {
 
   } catch (error) {
     console.error("Check-In Error:", error);
+    res.status(500).json({ status: "0", message: "Server Error" });
+  }
+};
+
+export const startGame = async (req: Request, res: Response) => {
+  try {
+
+    const routesSnap = await rtdb.ref('routes').once('value');
+    const totalRoutes = (routesSnap.exists() && routesSnap.val() > 0) ? routesSnap.val() : 2;
+
+    // 1. Get reference to ALL teams
+    const teamsRef = rtdb.ref('teams');
+    const snapshot = await teamsRef.once('value');
+
+    if (!snapshot.exists()) {
+      return res.status(404).json({ status: "0", message: "No teams found" });
+    }
+
+    const updates: any = {};
+    const teams = snapshot.val();
+
+    const gameStartTime = new Date().toISOString();
+
+    // 2. Prepare Updates (Batch Operation)
+    // We only update teams that are checked in
+    let count = 0;
+    Object.keys(teams).forEach((tid) => {
+      // Only start teams that are ready
+      if (teams[tid].state === "WaitingForGameStart") {
+        const randomRoute = Math.floor(Math.random() * totalRoutes) + 1;
+        updates[`${tid}/state`] = "Playing";
+        updates[`${tid}/prev_clue_solved_timestamp`] = gameStartTime;
+        updates[`${tid}/route`] = randomRoute;
+        updates[`${tid}/cid`] = `1${randomRoute}`;
+        count++;
+      }
+    });
+
+    if (count === 0) {
+      return res.json({ status: "1", message: "No ready teams to start." });
+    }
+
+    // 3. Commit Updates Atomically
+    await teamsRef.update(updates);
+
+    console.log(`✅ Game Started! ${count} teams activated.`);
+    
+    res.json({ 
+      status: "1", 
+      message: `GAME STARTED! ${count} teams are now Playing.` 
+    });
+
+  } catch (error) {
+    console.error("Start Game Error:", error);
+    res.status(500).json({ status: "0", message: "Server Error" });
+  }
+};
+
+export const validateTeam = async (req: Request, res: Response) => {
+  try {
+    const { tid, lat, lng } = req.body; // Validator's GPS
+    const validatorCid = req.user.vid;  // Validator's ID (e.g. "11") or "0"
+    const role = req.user.role;         // "admin" or "volunteer"
+
+    if (!tid || !lat || !lng) {
+      return res.status(400).json({ status: "0", message: "Missing Validator Data" });
+    }
+
+    // 1. Fetch Team Status
+    const teamRef = rtdb.ref(`teams/${tid}`);
+    const teamSnap = await teamRef.once('value');
+    if (!teamSnap.exists()) return res.status(404).json({ status: "0", message: "Team not found" });
+    
+    const teamData = teamSnap.val();
+
+    // FREEZE CHECK
+    if (teamData.freezed_on) {
+        const freezeTime = new Date(teamData.freezed_on);
+        const unfreezeTime = new Date(freezeTime.getTime() + 7.5 * 60000); // Add 7.5 mins
+        const now = new Date();
+
+        if (now < unfreezeTime) {
+            const remaining = Math.ceil((unfreezeTime.getTime() - now.getTime()) / 1000);
+            return res.json({ status: "0", message: `Team is Frozen for ${remaining}s` });
+        }
+    }
+    
+    // 2. Identify The Clue They Need
+    const currentClueNo = teamData.current_clue_no || 1;
+    const route = teamData.route || 1;
+    const targetCid = `${currentClueNo}${route}`; // e.g., "11" or "12"
+
+    // 3. Fetch Target Coordinates from Firestore
+    const clueDoc = await db.collection('clues').doc(targetCid).get();
+    if (!clueDoc.exists) {
+        return res.status(500).json({ status: "0", message: "Clue Data Missing in DB" });
+    }
+    const clueData = clueDoc.data();
+    if (!clueData?.location || clueData.location.lat === undefined || clueData.location.long === undefined) {
+        return res.json({ status: "0", message: "Target Coordinates missing in Database" });
+    }
+
+    const targetLoc = clueData.location;
+    
+    const teamLat = Number(teamData.last_lat);
+    const teamLng = Number(teamData.last_lng);
+    const targetLat = Number(targetLoc.lat);
+    const targetLng = Number(targetLoc.long);
+    const validatorLat = Number(lat);
+    const validatorLng = Number(lng);
+
+    if (isNaN(teamLat) || isNaN(teamLng) || teamLat === 0) {
+         return res.json({ status: "0", message: "Team GPS not valid. Ask them to check Meter." });
+    }
+    if (isNaN(targetLat) || isNaN(targetLng)) {
+         return res.json({ status: "0", message: "Database Error: Invalid Target Coords" });
+    } 
+
+    const distTeamToTarget = getDistance(
+        { latitude: teamData.last_lat, longitude: teamData.last_lng },
+        { latitude: targetLoc.lat, longitude: targetLoc.long }
+    );
+
+    // Tolerance: 60 meters (Teams might be slightly drifting)
+    if (distTeamToTarget > 60) {
+        return res.json({ status: "0", message: `Team is too far (${distTeamToTarget}m).` });
+    }
+
+    // RULE 2: VALIDATOR VERIFICATION
+    if (role !== 'admin') {
+        // A. Volunteer ID Check
+        // If I am Volunteer "11", I cannot validate a team looking for Clue "21"
+        if (validatorCid !== targetCid) {
+            return res.json({ status: "0", message: `Wrong Spot! You are Station ${validatorCid}, Team needs ${targetCid}.` });
+        }
+
+        // B. Volunteer Location Check
+        // Validator must also be physically present
+        const distValidatorToTarget = getDistance(
+            { latitude: lat, longitude: lng },
+            { latitude: targetLoc.lat, longitude: targetLoc.long }
+        );
+
+        if (distValidatorToTarget > 50) {
+            return res.json({ status: "0", message: `You are not at the spot! (${distValidatorToTarget}m away).` });
+        }
+    }
+    // Note: Admins bypass Rule 2 (ID check and Location check)
+
+    // SUCCESS: UPDATE SCORE & PROMOTE
+    
+    // Calculate Score (Base 20 + Time Bonus)
+    let pointsToAdd = 20;
+    const lastSolved = teamData.prev_clue_solved_timestamp ? new Date(teamData.prev_clue_solved_timestamp) : new Date();
+    const now = new Date();
+    const minutesTaken = (now.getTime() - lastSolved.getTime()) / 60000;
+    
+    // Bonus: Starts at 60, drops 1 pt per minute. Min 0.
+    let timeBonus = Math.max(0, 60 - Math.floor(minutesTaken)); 
+    pointsToAdd += timeBonus;
+
+    const newBalance = (teamData.balance || 0) + pointsToAdd;
+    const nextClueNo = currentClueNo + 1;
+
+    // Update Team in Realtime DB
+    await teamRef.update({
+        balance: newBalance,
+        current_clue_no: nextClueNo,
+        prev_clue_solved_timestamp: now.toISOString(),
+        // Reset Hints for next round
+        hint_1: "-999", 
+        hint_2: "-999"
+    });
+
+    res.json({ 
+        status: "1", 
+        message: "Team Validated!", 
+        points: pointsToAdd,
+        next_clue: nextClueNo 
+    });
+
+  } catch (error) {
+    console.error("Validation Error:", error);
     res.status(500).json({ status: "0", message: "Server Error" });
   }
 };

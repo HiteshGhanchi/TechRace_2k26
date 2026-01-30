@@ -198,8 +198,8 @@ class _WaitingViewState extends State<WaitingView> {
               SizedBox(height: 25.h),
 
               // Countdown Timer (Clean & Balanced)
-              CircularCountDownTimer(
-                duration: controller.duration,
+              Obx(() => CircularCountDownTimer( // Wrap in Obx to listen to changes
+                duration: controller.duration.value, // Access .value
                 initialDuration: 0,
                 controller: controller.timerController,
                 width: 220.w,
@@ -210,7 +210,7 @@ class _WaitingViewState extends State<WaitingView> {
                 strokeWidth: 17,
                 strokeCap: StrokeCap.round,
                 textStyle: GoogleFonts.orbitron(
-                  fontSize: 26.sp, // fixed: not oversized
+                  fontSize: 26.sp,
                   color: Colors.white,
                   fontWeight: FontWeight.bold,
                 ),
@@ -218,9 +218,26 @@ class _WaitingViewState extends State<WaitingView> {
                 isReverse: true,
                 isReverseAnimation: true,
                 autoStart: true,
-              ).animate().scale(duration: 500.ms),
+                onComplete: () {
+                  controller.onTimerComplete();
+                },
+              )).animate().scale(duration: 500.ms),
+              
 
               SizedBox(height: 30.h),
+
+              Obx(() => Text(
+                controller.isTimerFinished.value 
+                    ? "AWAITING LAUNCH SIGNAL..." // Text when 00:00
+                    : "Hey, bored? Play something fun!", // Text while counting
+                style: GoogleFonts.rajdhani(
+                  color: controller.isTimerFinished.value ? Colors.amber : Colors.white70,
+                  fontSize: 15.sp,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 1.5,
+                ),
+                textAlign: TextAlign.center,
+              )),
 
               // Fun Line
               Text(

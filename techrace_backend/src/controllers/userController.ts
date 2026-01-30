@@ -64,7 +64,7 @@ const addTeamRT = async (tid: string, data: any) => {
       members: membersDisplay, // Will be "Hitesh" OR "Hitesh & Rahul"
       
       // 2. Game Progress
-      balance: 0,            
+      balance: 50,            
       current_clue_no: 1,    
       state: "WaitingForReg", 
       

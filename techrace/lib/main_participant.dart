@@ -5,13 +5,12 @@ import 'package:get/get.dart';
 import 'core/config/app_config.dart';
 import 'core/services/storage_service.dart';
 import 'app.dart';
-import 'features/splash/splash_view.dart'; // Only Participant View
+import 'features/splash/splash_view.dart'; 
 import 'firebase_options.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   
-  // 1. Config: PARTICIPANT
   AppConfig.init(flavor: AppFlavor.participant);
 
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
@@ -22,6 +21,5 @@ void main() async {
     DeviceOrientation.portraitDown
   ]);
 
-  // Start at Splash
   runApp(TechRaceApp(home: SplashView()));
 }

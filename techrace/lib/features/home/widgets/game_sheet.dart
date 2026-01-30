@@ -177,7 +177,7 @@ class GameSheet extends StatelessWidget {
           color: isUnlocked ? Colors.black38 : Color(0xFF1A0505), // Greenish tint vs Red tint
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: isUnlocked ? Color(0xFF00FF88) : Colors.redAccent.withOpacity(0.5)
+            color: isUnlocked ? Color(0xFF00FF88) : Colors.redAccent.withValues(alpha: 0.5)
           )
         ),
         child: Column(
@@ -187,7 +187,7 @@ class GameSheet extends StatelessWidget {
               width: double.infinity,
               padding: EdgeInsets.symmetric(horizontal: 15, vertical: 8),
               decoration: BoxDecoration(
-                color: isUnlocked ? Color(0xFF00FF88).withValues(alpha: 0.1) : Colors.redAccent.withOpacity(0.1),
+                color: isUnlocked ? Color(0xFF00FF88).withValues(alpha: 0.1) : Colors.redAccent.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.vertical(top: Radius.circular(9)),
               ),
               child: Row(
@@ -223,7 +223,7 @@ class GameSheet extends StatelessWidget {
                             backgroundColor: Colors.redAccent,
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))
                           ),
-                          child: Text("UNLOCK (-50 PTS)", style: GoogleFonts.orbitron(color: Colors.white, fontWeight: FontWeight.bold)),
+                          child: Text("UNLOCK (-100 PTS)", style: GoogleFonts.orbitron(color: Colors.white, fontWeight: FontWeight.bold)),
                         ),
                       )
                     ],

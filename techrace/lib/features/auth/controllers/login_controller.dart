@@ -80,10 +80,10 @@ class LoginController extends GetxController {
 
     try {
       // 3. Hit the API with REAL COORDINATES
-      print("🚀 Connecting to: $baseUrl/login");
+      print("🚀 Connecting to: $baseUrl/auth/login");
       
       var response = await http.post(
-        Uri.parse('$baseUrl/login'),
+        Uri.parse('$baseUrl/auth/login'),
         headers: {"Content-Type": "application/json"},
         body: jsonEncode({
           "tid": teamIdController.text.trim(),

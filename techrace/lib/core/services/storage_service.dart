@@ -5,28 +5,42 @@ class StorageService extends GetxService {
   static StorageService get to => Get.find();
   final _box = GetStorage();
 
+  String _dynamicBaseUrl = ""; 
+
   Future<StorageService> init() async {
     await GetStorage.init();
     return this;
   }
 
-  // --- 1. Base URL (The Server Link) ---
-  void writeBaseUrl(String url) => _box.write('base_url', url);
-  String getBaseUrl() => _box.read('base_url') ?? "";
+  void writeBaseUrl(String url) {
+    _dynamicBaseUrl = url;
+    _box.write('base_url', url);
+  }
 
-  // --- 2. Auth Token (The Session) ---
+  String getBaseUrl() {
+    if (_dynamicBaseUrl.isNotEmpty) return _dynamicBaseUrl;
+    
+    String? savedUrl = _box.read('base_url');
+    if (savedUrl != null && savedUrl.isNotEmpty) {
+       _dynamicBaseUrl = savedUrl; 
+       return savedUrl;
+    }
+
+    return "http://10.0.2.2:3000"; 
+  }
+
   void writeToken(String token) => _box.write('token', token);
+  
   String? getToken() => _box.read('token');
+  
   bool get hasToken => getToken() != null;
 
-  // --- 3. Team Info ---
   void writeTeamId(String tid) => _box.write('tid', tid);
+  
   String getTeamId() => _box.read('tid') ?? "";
 
-  // --- 4. Logout ---
   void clearSession() {
     _box.remove('token');
     _box.remove('tid');
-    // Note: We DO NOT clear base_url so we can still login next time!
   }
 }

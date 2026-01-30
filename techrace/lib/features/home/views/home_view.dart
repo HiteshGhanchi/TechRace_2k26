@@ -10,7 +10,7 @@ import '../widgets/side_bar.dart';
 import '../widgets/notification_pill.dart';
 import '../widgets/location_meter.dart';
 import '../widgets/game_sheet.dart'; 
-import '../widgets/current_rank_box.dart'; // IMPORT THIS
+import '../widgets/current_rank_box.dart'; 
 
 class HomeView extends StatelessWidget {
   final HomeController controller = Get.put(HomeController());

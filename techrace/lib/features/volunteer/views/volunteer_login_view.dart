@@ -10,22 +10,17 @@ class VolunteerLoginView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Exact Brand Colors
     final techBlue = Color(0xff2e92da);
     final deepDark = Color(0xff121827);
 
     return Scaffold(
       backgroundColor: deepDark,
-      resizeToAvoidBottomInset: false,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        automaticallyImplyLeading: false, // 1. Removed Back Button
-      ),
+      // 1. Allow the screen to resize when keyboard opens
+      resizeToAvoidBottomInset: true, 
       body: Stack(
         alignment: Alignment.center,
         children: [
-          // --- 1. Background Shapes (Subtle Grid or Glow) ---
+          // --- Background Shapes ---
           Positioned(
             top: -100.h,
             right: -100.w,
@@ -34,128 +29,75 @@ class VolunteerLoginView extends StatelessWidget {
               height: 300.w,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: techBlue.withOpacity(0.05),
-                boxShadow: [BoxShadow(color: techBlue.withOpacity(0.1), blurRadius: 50, spreadRadius: 10)],
+                color: techBlue.withValues(alpha: 0.05),
+                boxShadow: [BoxShadow(color: techBlue.withValues(alpha: 0.1), blurRadius: 50, spreadRadius: 10)],
               ),
             ),
           ),
 
-          // --- 2. The Form Content ---
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: 24.w),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                
-                // Security Icon
-                Icon(Icons.admin_panel_settings_outlined, size: 80.sp, color: techBlue)
-                  .animate().scale(duration: 600.ms, curve: Curves.elasticOut)
-                  .then().shimmer(duration: 2000.ms, color: Colors.white54),
+          // --- The Form Content (Scrollable) ---
+          Center(
+            child: SingleChildScrollView(
+              // 2. Add padding to ensure content isn't flush against the keyboard
+              padding: EdgeInsets.symmetric(horizontal: 24.w, vertical: 40.h),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min, // Shrink wrap the content
+                children: [
+                  Icon(Icons.security, size: 80.sp, color: techBlue)
+                      .animate().scale(duration: 600.ms),
+                  SizedBox(height: 20.h),
+                  
+                  Text("AUTHORIZED ACCESS", 
+                      style: GoogleFonts.orbitron(fontSize: 24.sp, color: Colors.white, fontWeight: FontWeight.bold)),
+                  Text("ENTER CREDENTIALS", 
+                      style: GoogleFonts.rajdhani(fontSize: 14.sp, color: Colors.white54, letterSpacing: 3)),
 
-                SizedBox(height: 20.h),
+                  SizedBox(height: 50.h),
 
-                // 2. Forced One Line Text
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    "RESTRICTED ACCESS",
-                    style: GoogleFonts.orbitron(
-                      fontSize: 24.sp,
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 2,
-                    ),
+                  // ID Field
+                  _buildCyberField(
+                    controller: controller.idController,
+                    label: "ID (0 for Desk, Station # for Vol)",
+                    icon: Icons.badge,
+                    color: techBlue,
+                    isNumber: true,
                   ),
-                ).animate().fadeIn(delay: 500.ms),
 
-                Text(
-                  "AUTHORIZED PERSONNEL ONLY",
-                  style: GoogleFonts.rajdhani(
-                    fontSize: 14.sp,
-                    color: Colors.white54,
-                    letterSpacing: 4,
+                  SizedBox(height: 20.h),
+
+                  // Password Field
+                  Obx(() => _buildCyberField(
+                    controller: controller.passwordController,
+                    label: "ACCESS CODE",
+                    icon: Icons.password,
+                    color: techBlue,
+                    isPassword: true,
+                    isObscure: controller.isPasswordHidden.value,
+                    onToggle: controller.togglePasswordView,
+                  )),
+
+                  SizedBox(height: 40.h),
+
+                  // Submit Button
+                  Obx(() => controller.isLoading.value 
+                    ? CircularProgressIndicator(color: techBlue)
+                    : SizedBox(
+                        width: double.infinity,
+                        height: 55.h,
+                        child: ElevatedButton(
+                          onPressed: controller.login,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: techBlue,
+                            shape: BeveledRectangleBorder(borderRadius: BorderRadius.circular(10.w)),
+                          ),
+                          child: Text("AUTHENTICATE", 
+                            style: GoogleFonts.rajdhani(fontSize: 18.sp, fontWeight: FontWeight.bold, color: Colors.white)),
+                        ),
+                      )
                   ),
-                ).animate().fadeIn(delay: 700.ms),
-
-                SizedBox(height: 50.h),
-
-                // Clue Number Field
-                _buildCyberField(
-                  controller: controller.clueNoController,
-                  label: "CLUE ID (Validators Only)",
-                  icon: Icons.tag,
-                  color: techBlue,
-                  isNumber: true,
-                ).animate().slideX(begin: -1, end: 0, delay: 600.ms),
-
-                SizedBox(height: 20.h),
-
-                // Password Field
-                Obx(() => _buildCyberField(
-                  controller: controller.passwordController,
-                  label: "ACCESS CODE",
-                  icon: Icons.vpn_key_outlined,
-                  color: techBlue,
-                  isPassword: true,
-                  isNumber: true,
-                  isObscure: controller.isPasswordHidden.value,
-                  onToggle: controller.togglePasswordView,
-                )).animate().slideX(begin: 1, end: 0, delay: 700.ms),
-
-                SizedBox(height: 40.h),
-
-                // Action Buttons
-                Obx(() => controller.isLoading.value 
-                  ? CircularProgressIndicator(color: techBlue)
-                  : Column(
-                      children: [
-                        // 1. Login as Validator
-                        SizedBox(
-                          width: double.infinity,
-                          height: 55.h,
-                          child: ElevatedButton(
-                            onPressed: controller.loginAsClueValidator,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: techBlue,
-                              shape: BeveledRectangleBorder(borderRadius: BorderRadius.circular(10.w)),
-                              elevation: 10,
-                              shadowColor: techBlue.withOpacity(0.5),
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(Icons.check_circle_outline, color: Colors.white),
-                                SizedBox(width: 10.w),
-                                Text(
-                                  "LOGIN AS VALIDATOR",
-                                  style: GoogleFonts.rajdhani(fontSize: 18.sp, fontWeight: FontWeight.bold, color: Colors.white, letterSpacing: 1),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-
-                        SizedBox(height: 20.h),
-
-                        // 2. Login as Desk
-                        TextButton(
-                          onPressed: controller.loginAsDesk,
-                          style: TextButton.styleFrom(
-                            foregroundColor: Colors.white54,
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.desktop_windows, size: 18.sp),
-                              SizedBox(width: 8.w),
-                              Text("ACCESS REGISTRATION DESK", style: GoogleFonts.rajdhani(fontSize: 14.sp, letterSpacing: 1.5, fontWeight: FontWeight.bold)),
-                            ],
-                          ),
-                        ),
-                      ],
-                    )
-                ).animate().fadeIn(delay: 900.ms).moveY(begin: 20, end: 0),
-              ],
+                ],
+              ),
             ),
           ),
         ],
@@ -175,8 +117,8 @@ class VolunteerLoginView extends StatelessWidget {
   }) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.05),
-        border: Border(bottom: BorderSide(color: color.withOpacity(0.5), width: 1.5)),
+        color: Colors.white.withValues(alpha: 0.05),
+        border: Border(bottom: BorderSide(color: color.withValues(alpha: 0.5), width: 1.5)),
       ),
       child: TextField(
         controller: controller,

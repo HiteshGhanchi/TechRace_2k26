@@ -24,15 +24,75 @@ class WaitingController extends GetxController {
 
   // Timer Controller
   final CountDownController timerController = CountDownController();
-  int duration = 600; 
-  // TODO: Adjust duration as needed
+  var isTimerFinished = false.obs;
+  
+  // ✅ FIX 1: Make duration an Observable (RxInt) so the UI listens to it
+  var duration = 0.obs; 
 
   late DatabaseReference _teamStateRef;
 
   @override
   void onInit() {
     super.onInit();
+    // We do NOT fetch timer here. We wait for state to change to 'WaitingForGameStart'
     _startListeningToState();
+  }
+
+  Future<void> _fetchExactTimer() async {
+    try {
+      String baseUrl = StorageService.to.getBaseUrl();
+      String? token = StorageService.to.getToken();
+
+      if (baseUrl.isEmpty || token == null) return;
+
+      print("⏳ Fetching Game Timer...");
+
+      // ✅ FIX 2: Removed extra '/api' because your baseUrl already has it
+      // Old: '$baseUrl/api/game/sync-time' -> Wrong (.../api/api/game/...)
+      // New: '$baseUrl/game/sync-time'     -> Correct (.../api/game/...)
+      var response = await http.get(
+        Uri.parse('$baseUrl/game/sync-time'),
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer $token"
+        },
+      );
+
+      var body = jsonDecode(response.body);
+
+      if (response.statusCode == 200 && body['status'] == "1") {
+        int secondsLeft = body['data']['remaining_seconds'];
+        print("✅ Timer Received: $secondsLeft seconds");
+
+        if (secondsLeft <= 0) {
+          // ✅ FIX 3: Use .value to update RxInt
+          duration.value = 0; 
+          _handleTimerComplete(); 
+        } else {
+          // ✅ FIX 3: Use .value to update RxInt
+          duration.value = secondsLeft;
+          
+          // Delay to ensure Widget is built before restarting
+          Future.delayed(Duration(milliseconds: 500), () {
+             try {
+               timerController.restart(duration: duration.value);
+             } catch (e) {
+               print("⚠️ Timer widget not ready yet: $e");
+             }
+          });
+        }
+      }
+    } catch (e) {
+      print("❌ Time Sync Failed: $e");
+    }
+  }
+
+  void onTimerComplete() {
+    isTimerFinished.value = true;
+  }
+
+  void _handleTimerComplete() {
+    isTimerFinished.value = true;
   }
 
   void _startListeningToState() {
@@ -62,6 +122,8 @@ class WaitingController extends GetxController {
       case "WaitingForGameStart":
         statusTitle.value = "GAME STARTING SOON";
         statusMessage.value = "GET READY! THE RACE IS ABOUT TO BEGIN.";
+        // Fetch timer ONLY when we enter this screen
+        _fetchExactTimer(); 
         break;
 
       case "Banned":
@@ -83,7 +145,6 @@ class WaitingController extends GetxController {
   }
 
   Future<void> logout() async {
-    // 1. SHOW LOADING
     Get.dialog(Center(child: CircularProgressIndicator()), barrierDismissible: false);
     
     double lat = 0.0, lng = 0.0;
@@ -100,8 +161,9 @@ class WaitingController extends GetxController {
     try {
       String baseUrl = StorageService.to.getBaseUrl();
       String tid = StorageService.to.getTeamId();
+      
       await http.post(
-        Uri.parse('$baseUrl/logout'),
+        Uri.parse('$baseUrl/auth/logout'),
         headers: {"Content-Type": "application/json"},
         body: jsonEncode({ "tid": tid, "curr_lat": lat, "curr_lng": lng }),
       );
@@ -109,6 +171,6 @@ class WaitingController extends GetxController {
 
     Get.back();
     StorageService.to.clearSession();
-    Get.offAllNamed('/login');
+    Get.offAll(() => LoginView());
   }
 }

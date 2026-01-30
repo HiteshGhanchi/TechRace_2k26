@@ -28,6 +28,7 @@ class DeskView extends StatelessWidget {
         centerTitle: true,
         automaticallyImplyLeading: false,
         actions: [
+          // 1. SEARCH / LEADERBOARD
           IconButton(
             icon: Icon(Icons.leaderboard, color: techGreen),
             tooltip: "Search Teams",
@@ -36,9 +37,20 @@ class DeskView extends StatelessWidget {
               Get.to(() => DeskLeaderboardView());
             }, 
           ),
+
+          SizedBox(width: 5.w), // Small Spacer
+
+          // 2. START GAME BUTTON (The "Big Red Button")
+          // Added here to be accessible but distinct
+          IconButton(
+            icon: Icon(Icons.rocket_launch, color: Colors.deepOrangeAccent),
+            tooltip: "START GAME (ALL TEAMS)",
+            onPressed: () => controller.startGame(), 
+          ),
           
           SizedBox(width: 10.w), // Spacer
 
+          // 3. LOGOUT
           IconButton(
             icon: Icon(Icons.logout, color: Colors.redAccent),
             onPressed: () => Get.offAll(() => VolunteerLoginView()), 
