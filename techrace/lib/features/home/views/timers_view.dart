@@ -9,7 +9,6 @@ import '../controllers/home_controller.dart';
 class TimersView extends StatelessWidget {
   final HomeController controller = Get.find<HomeController>();
 
-  // Theme Colors
   final Color brandBlue = Color(0xff2e92da);
   final Color darkBg = Color(0xFF050B14);
 
@@ -28,28 +27,11 @@ class TimersView extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    "SYSTEM TIMERS",
-                    style: GoogleFonts.orbitron(
-                      color: brandBlue, // Blue Theme
-                      fontSize: 24.sp,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 2,
-                    ),
-                  ).animate().fadeIn().moveX(begin: -20),
-                  
+                  Text("ACTIVE EFFECTS", style: GoogleFonts.orbitron(color: brandBlue, fontSize: 24.sp, fontWeight: FontWeight.bold, letterSpacing: 2)),
                   GestureDetector(
                     onTap: () => Get.back(),
-                    child: Container(
-                      padding: EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white24),
-                        color: Colors.white10
-                      ),
-                      child: Icon(Icons.close, color: Colors.white, size: 24.sp),
-                    ),
-                  ).animate().fadeIn().moveX(begin: 20),
+                    child: Icon(Icons.close, color: Colors.white, size: 28.sp),
+                  ),
                 ],
               ),
 
@@ -59,50 +41,47 @@ class TimersView extends StatelessWidget {
               Expanded(
                 child: ListView(
                   children: [
-                    // 1. CRITICAL (Frozen)
+                    // 1. FREEZE (Critical)
                     Obx(() => controller.isFrozen.value 
-                      ? _buildTimerCard(
-                          title: "SYSTEM FROZEN",
-                          duration: controller.freezeDuration.value,
-                          color: Colors.redAccent,
-                          icon: Icons.ac_unit,
-                          isCritical: true,
-                        )
+                      ? _buildTimerCard("SYSTEM FROZEN", controller.freezeDuration.value, Colors.redAccent, Icons.ac_unit, isCritical: true)
                       : SizedBox.shrink()
                     ),
 
-                    // 2. ACTIVE POWERS (Invisibility, etc.)
+                    // 2. METER JAMMED (Warning)
+                    Obx(() => controller.isMeterOff.value 
+                      ? _buildTimerCard("METER JAMMED", controller.meterOffDuration.value, Colors.orangeAccent, Icons.signal_wifi_off)
+                      : SizedBox.shrink()
+                    ),
+
+                    // 3. INVISIBILITY (Buff)
                     Obx(() => controller.isInvisible.value
-                      ? _buildTimerCard(
-                          title: "CLOAKING ACTIVE",
-                          duration: controller.invisibilityDuration.value,
-                          color: brandBlue,
-                          icon: Icons.visibility_off,
-                        )
+                      ? _buildTimerCard("GHOST PROTOCOL", controller.invisibilityDuration.value, Colors.purpleAccent, Icons.visibility_off)
                       : SizedBox.shrink()
                     ),
 
-                    // 3. PASSIVE UNLOCKS (Hints)
-                    // Showing them always (or conditionally)
-                    // Note: accessing .value here means it reads ONCE on build. 
-                    // The CircularCountDownTimer handles the countdown itself.
-                    _buildTimerCard(
-                      title: "HINT 1 UNLOCK",
-                      duration: controller.hint1UnlockTime.value,
-                      color: Colors.white54,
-                      icon: Icons.lock_clock,
-                      isSimple: true,
+                    // 4. IMMUNITY (Buff)
+                    Obx(() => controller.isImmune.value
+                      ? _buildTimerCard("SHIELD ACTIVE", controller.immunityDuration.value, Colors.greenAccent, Icons.shield)
+                      : SizedBox.shrink()
+                    ),
+
+                    Divider(color: Colors.white24, height: 30),
+                    Text("HINT UNLOCKS", style: GoogleFonts.rajdhani(color: Colors.white54, fontSize: 14.sp)),
+                    SizedBox(height: 10),
+
+                    // 5. HINTS
+                    Obx(() => controller.isHint1Locked.value
+                      ? _buildTimerCard("HINT 1 UNLOCK", controller.hint1UnlockTime.value, Colors.white54, Icons.lock_clock, isSimple: true)
+                      : _buildUnlockedCard("HINT 1 AVAILABLE")
                     ),
                     
                     SizedBox(height: 10.h),
                     
-                    _buildTimerCard(
-                      title: "HINT 2 UNLOCK",
-                      duration: controller.hint2UnlockTime.value,
-                      color: Colors.white54,
-                      icon: Icons.lock_clock,
-                      isSimple: true,
+                    Obx(() => controller.isHint2Locked.value
+                      ? _buildTimerCard("HINT 2 UNLOCK", controller.hint2UnlockTime.value, Colors.white54, Icons.lock_clock, isSimple: true)
+                      : _buildUnlockedCard("HINT 2 AVAILABLE")
                     ),
+
                   ].animate(interval: 100.ms).fadeIn().slideY(begin: 0.2),
                 ),
               ),
@@ -113,84 +92,63 @@ class TimersView extends StatelessWidget {
     );
   }
 
-  Widget _buildTimerCard({
-    required String title,
-    required int duration,
-    required Color color,
-    required IconData icon,
-    bool isCritical = false,
-    bool isSimple = false,
-  }) {
-    // If duration is 0, we can adjust logic (timer finishes instantly)
+  Widget _buildTimerCard(String title, int duration, Color color, IconData icon, {bool isCritical = false, bool isSimple = false}) {
     return Container(
       margin: EdgeInsets.only(bottom: 15.h),
       padding: EdgeInsets.all(16.w),
       decoration: BoxDecoration(
         color: isCritical ? Colors.red.withOpacity(0.1) : Colors.white.withOpacity(0.05),
         borderRadius: BorderRadius.circular(15.r),
-        border: Border.all(
-          color: color.withOpacity(0.5),
-          width: isCritical ? 2 : 1
-        ),
+        border: Border.all(color: color.withOpacity(0.5), width: isCritical ? 2 : 1),
       ),
       child: Row(
         children: [
-          // Icon Box
           Container(
             padding: EdgeInsets.all(10.w),
-            decoration: BoxDecoration(
-              color: color.withOpacity(0.2),
-              shape: BoxShape.circle,
-            ),
+            decoration: BoxDecoration(color: color.withOpacity(0.2), shape: BoxShape.circle),
             child: Icon(icon, color: color, size: 24.sp),
           ),
-          
           SizedBox(width: 15.w),
-
-          // Text Info
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  title,
-                  style: GoogleFonts.orbitron(
-                    color: color,
-                    fontSize: 16.sp,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                if (!isSimple) 
-                  Text(
-                    isCritical ? "HALTED" : "RUNNING...",
-                    style: GoogleFonts.rajdhani(color: Colors.white54, fontSize: 12.sp),
-                  ),
+                Text(title, style: GoogleFonts.orbitron(color: color, fontSize: 16.sp, fontWeight: FontWeight.bold)),
+                if (!isSimple) Text(isCritical ? "HALTED" : "ACTIVE", style: GoogleFonts.rajdhani(color: Colors.white54, fontSize: 12.sp)),
               ],
             ),
           ),
-
-          // The Timer Ring
           CircularCountDownTimer(
             width: 50.w,
             height: 50.w,
-            duration: duration,
+            duration: duration > 0 ? duration : 0,
             initialDuration: 0,
             fillColor: color,
             ringColor: Colors.white10,
             strokeWidth: 5.0,
-            textStyle: GoogleFonts.rajdhani(
-              fontSize: 14.sp,
-              color: Colors.white,
-              fontWeight: FontWeight.bold
-            ),
+            textStyle: GoogleFonts.rajdhani(fontSize: 14.sp, color: Colors.white, fontWeight: FontWeight.bold),
             isReverse: true,
             isReverseAnimation: true,
             autoStart: true,
-            // Optional: Handle what happens when timer ends
-            onComplete: () {
-               // You can add a callback here if you want UI to change
-            },
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildUnlockedCard(String title) {
+    return Container(
+      padding: EdgeInsets.all(16.w),
+      decoration: BoxDecoration(
+        color: Colors.green.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(15.r),
+        border: Border.all(color: Colors.green, width: 1),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.check_circle, color: Colors.green),
+          SizedBox(width: 15.w),
+          Text(title, style: GoogleFonts.orbitron(color: Colors.green, fontSize: 16.sp, fontWeight: FontWeight.bold)),
         ],
       ),
     );

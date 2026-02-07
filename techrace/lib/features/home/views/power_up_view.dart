@@ -2,9 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:flutter_animate/flutter_animate.dart'; // Added animation for consistency
+import 'package:flutter_animate/flutter_animate.dart'; 
 import '../controllers/home_controller.dart';
-import 'team_selection_view.dart';
 
 class PowerUpView extends StatelessWidget {
   final HomeController controller = Get.find<HomeController>();
@@ -12,7 +11,7 @@ class PowerUpView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Color(0xFF050B14).withOpacity(0.95), // Glassy Dark Background
+      backgroundColor: Color(0xFF050B14).withValues(alpha: 0.95), // Glassy Dark Background
       body: SafeArea(
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: 20.w),
@@ -20,11 +19,10 @@ class PowerUpView extends StatelessWidget {
             children: [
               SizedBox(height: 20.h),
 
-              // --- 1. HEADER & CLOSE BUTTON (Consistent Style) ---
+              // --- 1. HEADER & CLOSE BUTTON ---
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  // Title
                   Text(
                     "BLACK MARKET",
                     style: GoogleFonts.orbitron(
@@ -35,7 +33,6 @@ class PowerUpView extends StatelessWidget {
                     ),
                   ).animate().fadeIn().moveX(begin: -20),
                   
-                  // Cross Button (Top Right)
                   GestureDetector(
                     onTap: () => Get.back(),
                     child: Container(
@@ -59,7 +56,7 @@ class PowerUpView extends StatelessWidget {
                 decoration: BoxDecoration(
                   border: Border.all(color: Color(0xff2e92da)),
                   borderRadius: BorderRadius.circular(10),
-                  color: Color(0xff2e92da).withOpacity(0.1)
+                  color: Color(0xff2e92da).withValues(alpha: 0.1)
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -85,19 +82,20 @@ class PowerUpView extends StatelessWidget {
                   itemBuilder: (context, index) {
                     var power = controller.powerUps[index];
                     Color color = power['color'];
+                    IconData icon = power['icon']; // ✅ Use dynamic icon
                     
                     return GestureDetector(
                       onTap: () => controller.selectPowerUp(power),
                       child: Container(
                         decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.05),
+                          color: Colors.white.withValues(alpha: 0.05),
                           borderRadius: BorderRadius.circular(15),
-                          border: Border.all(color: color.withOpacity(0.5), width: 1),
+                          border: Border.all(color: color.withValues(alpha: 0.5), width: 1),
                         ),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Icons.bolt, color: color, size: 40.sp),
+                            Icon(icon, color: color, size: 40.sp),
                             SizedBox(height: 10.h),
                             Text(power['name'], style: GoogleFonts.orbitron(color: Colors.white, fontSize: 16.sp, fontWeight: FontWeight.bold)),
                             SizedBox(height: 5.h),
@@ -107,7 +105,7 @@ class PowerUpView extends StatelessWidget {
                               width: double.infinity,
                               padding: EdgeInsets.symmetric(vertical: 8),
                               decoration: BoxDecoration(
-                                color: color.withOpacity(0.2),
+                                color: color.withValues(alpha: 0.2),
                                 borderRadius: BorderRadius.vertical(bottom: Radius.circular(15))
                               ),
                               child: Center(child: Text("${power['cost']} PTS", style: GoogleFonts.orbitron(color: color, fontWeight: FontWeight.bold))),

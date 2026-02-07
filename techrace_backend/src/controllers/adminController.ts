@@ -269,8 +269,6 @@ export const validateTeam = async (req: Request, res: Response) => {
     }
     // Note: Admins bypass Rule 2 (ID check and Location check)
 
-    // SUCCESS: UPDATE SCORE & PROMOTE
-    
     // Calculate Score (Base 20 + Time Bonus)
     let pointsToAdd = 20;
     const lastSolved = teamData.prev_clue_solved_timestamp ? new Date(teamData.prev_clue_solved_timestamp) : new Date();

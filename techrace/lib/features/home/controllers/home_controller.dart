@@ -19,6 +19,7 @@ import '../views/power_up_view.dart';
 import '../views/team_selection_view.dart';
 import '../views/contact_view.dart'; 
 import '../views/qr_view.dart';
+import '../../game/views/victory_view.dart';
 
 class HomeController extends GetxController {
   
@@ -31,10 +32,9 @@ class HomeController extends GetxController {
   
   // Timestamp when the CURRENT clue was started (for hint timer)
   var prevClueSolvedTime = "".obs; 
-  
   var leaderboardData = <Map<String, dynamic>>[].obs; 
   
-  // --- STATUS EFFECTS & DURATIONS ---
+  // --- STATUS EFFECTS ---
   var isFrozen = false.obs;
   var freezeDuration = 0.obs; // Seconds left for freeze
 
@@ -42,9 +42,14 @@ class HomeController extends GetxController {
   var invisibilityDuration = 0.obs; // Seconds left for invisibility
 
   var isMeterOff = false.obs;
+  var meterOffDuration = 0.obs; 
+
+  var isImmune = false.obs;    
+  var immunityDuration = 0.obs;
+
   var notificationText = "".obs;
 
-  // --- HINT TIMERS & PRICES ---
+  // --- HINTS ---
   // Stores SECONDS remaining until unlock (used by TimersView)
   var hint1UnlockTime = 0.obs; 
   var hint2UnlockTime = 0.obs;
@@ -59,10 +64,51 @@ class HomeController extends GetxController {
 
   // --- POWER UPS LIST ---
   final List<Map<String, dynamic>> powerUps = [
-    {"id": "p1", "name": "FREEZE", "cost": 300, "desc": "Stop a team for 7.5 mins", "color": Colors.cyanAccent},
-    {"id": "p2", "name": "INVISIBLE", "cost": 500, "desc": "Hide from map for 5 mins", "color": Colors.purpleAccent},
-    {"id": "p3", "name": "METER JAM", "cost": 200, "desc": "Disable a team's meter", "color": Colors.orangeAccent},
-    {"id": "p4", "name": "FAKE HINT", "cost": 400, "desc": "Send a confusing hint", "color": Colors.redAccent},
+    {
+      "id": "freezeTeam",
+      "name": "FREEZE",
+      "cost": 125,
+      "desc": "Freeze a team for 10 mins. Prevents movement.",
+      "icon": Icons.ac_unit_rounded,
+      "color": Colors.cyanAccent,
+      "requiresTarget": true
+    },
+    {
+      "id": "meterOff",
+      "name": "METER JAM",
+      "cost": 100,
+      "desc": "Disable a team's meter for 15 mins.",
+      "icon": Icons.compass_calibration_rounded,
+      "color": Colors.orangeAccent,
+      "requiresTarget": true
+    },
+    {
+      "id": "invisible",
+      "name": "INVISIBLE",
+      "cost": 130,
+      "desc": "Hide from leaderboard for 10 mins. Immune to attacks.",
+      "icon": Icons.visibility_off,
+      "color": Colors.purpleAccent,
+      "requiresTarget": false
+    },
+    {
+      "id": "guessLocation",
+      "name": "SKIP LOCATION",
+      "cost": 275,
+      "desc": "Instantly jump to the next location. (1 Use Only)",
+      "icon": Icons.fast_forward_rounded,
+      "color": Colors.greenAccent,
+      "requiresTarget": false
+    },
+    {
+      "id": "reverseFreezeTeam",
+      "name": "   REVERSE FREEZE",
+      "cost": 175,
+      "desc": "Unfreeze self & freeze attacker. Use within 60s!",
+      "icon": Icons.replay_circle_filled_rounded,
+      "color": Colors.redAccent,
+      "requiresTarget": false
+    },
   ];
 
   // --- CLUE CONTENT ---
@@ -87,7 +133,7 @@ class HomeController extends GetxController {
   Duration _currentPollingInterval = Duration(seconds: 10);
 
   // GPS & Map
-  var myLocation = LatLng(19.0760, 72.8777).obs; 
+  var myLocation = LatLng(0.0,0.0).obs; 
   var distanceToClue = 9999.0.obs; 
   final MapController mapController = MapController();
   var markers = <Marker>[].obs;
@@ -102,10 +148,8 @@ class HomeController extends GetxController {
     _startLeaderboardListener(); 
     _startTracking(); 
     
-    // Timer for Meter (Every 4s)
     _startMeterTimer(_currentPollingInterval);
     
-    // Timer for UI Countdowns (Every 1s)
     _localTimer = Timer.periodic(Duration(seconds: 1), (_) => _updateLocalTimers());
   } 
 
@@ -144,9 +188,7 @@ class HomeController extends GetxController {
   }
 
 
-  // =========================================================
   // 1. USER DATA LISTENER (My Balance, My State)
-  // =========================================================
   void _startUserDataListener() {
     _userSub = _teamRef.onValue.listen((event) {
       if (!event.snapshot.exists) return;
@@ -154,45 +196,54 @@ class HomeController extends GetxController {
       final data = event.snapshot.value as Map<dynamic, dynamic>;
 
       points.value = int.tryParse(data['balance'].toString()) ?? 0;
-      isMeterOff.value = data['is_meter_off'] == true;
-      
+  
       prevClueSolvedTime.value = data['prev_clue_solved_timestamp'] ?? "";
+      DateTime now = DateTime.now();
 
-      // --- A. FREEZE LOGIC ---
       if (data['freezed_on'] != null && data['freezed_on'].toString().isNotEmpty) {
         DateTime start = DateTime.parse(data['freezed_on']);
-        DateTime end = start.add(Duration(seconds: 450)); // 7.5 mins
-        if (DateTime.now().isBefore(end)) {
+        int durationMins = int.tryParse(data['freeze_duration_mins'].toString()) ?? 10;
+        DateTime end = start.add(Duration(minutes: durationMins));
+        
+        if (now.isBefore(end)) {
            isFrozen.value = true;
-           freezeDuration.value = end.difference(DateTime.now()).inSeconds;
+           freezeDuration.value = end.difference(now).inSeconds;
            notificationText.value = "SYSTEM FROZEN BY ENEMY";
         } else {
            isFrozen.value = false;
            notificationText.value = "";
         }
-      } else {
-        isFrozen.value = false;
-      }
+      } else { isFrozen.value = false; }
 
-      // --- B. INVISIBILITY LOGIC ---
-      if (data['invisible_on'] != null && data['invisible_on'].toString().isNotEmpty) {
-        DateTime start = DateTime.parse(data['invisible_on']);
-        DateTime end = start.add(Duration(minutes: 5)); // 5 mins
-        if (DateTime.now().isBefore(end)) {
+      if (data['invisible_until'] != null && data['invisible_until'].toString().isNotEmpty) {
+        DateTime end = DateTime.parse(data['invisible_until']);
+        if (now.isBefore(end)) {
            isInvisible.value = true;
-           invisibilityDuration.value = end.difference(DateTime.now()).inSeconds;
+           invisibilityDuration.value = end.difference(now).inSeconds;
+        } else { isInvisible.value = false; }
+      } else { isInvisible.value = false; }
+
+      isMeterOff.value = data['is_meter_off'] == true;
+      if (data['meter_off_until'] != null && data['meter_off_until'].toString().isNotEmpty) {
+        DateTime end = DateTime.parse(data['meter_off_until']);
+        if (now.isBefore(end)) {
+           isMeterOff.value = true;
+           meterOffDuration.value = end.difference(now).inSeconds;
         } else {
-           isInvisible.value = false;
+           meterOffDuration.value = 0; 
         }
-      } else {
-        isInvisible.value = false;
       }
 
-      // --- C. CLUE & HINTS ---
+      if (data['immune_until'] != null && data['immune_until'].toString().isNotEmpty) {
+        DateTime end = DateTime.parse(data['immune_until']);
+        if (now.isBefore(end)) {
+           isImmune.value = true;
+           immunityDuration.value = end.difference(now).inSeconds;
+        } else { isImmune.value = false; }
+      } else { isImmune.value = false; }
+
       int newClueNo = int.tryParse(data['current_clue_no'].toString()) ?? 1;
       
-      // ✅ FIX: Fetch active clue if number changed OR if it's currently stuck on "Loading..."
-      // This ensures the clue loads on app restart/reload.
       if (newClueNo != currentClueNo.value || activeClue.value['content'] == "Loading...") {
         currentClueNo.value = newClueNo;
         fetchActiveClue(); 
@@ -210,44 +261,68 @@ class HomeController extends GetxController {
         hint2.value = {"unlocked": h2Unlocked, "content": h2Unlocked ? "Tap to refresh" : "Locked", "type": "text"};
         if (h2Unlocked) fetchActiveClue();
       }
-      
-      // Force update UI timers immediately
-      _updateLocalTimers();
     });
   }
 
-  // =========================================================
   // 2. LOCAL TIMERS (Runs every second)
-  // =========================================================
   void _updateLocalTimers() {
-    if (prevClueSolvedTime.value.isEmpty) return;
-
-    DateTime now = DateTime.now();
-    DateTime startTime = DateTime.parse(prevClueSolvedTime.value); 
-    int secondsElapsed = now.difference(startTime).inSeconds;
-
-    // --- HINT 1: LOCKED FOR 5 MINS (300s) ---
-    int h1Left = 300 - secondsElapsed;
-    if (h1Left <= 0) {
-      isHint1Locked.value = false;
-      hint1TimerText.value = "AVAILABLE";
-      hint1UnlockTime.value = 0;
-    } else {
-      isHint1Locked.value = true;
-      hint1TimerText.value = "LOCKED: ${_formatTime(h1Left)}";
-      hint1UnlockTime.value = h1Left;
+    if (isFrozen.value && freezeDuration.value > 0) {
+      freezeDuration.value--;
+      if (freezeDuration.value == 0) {
+        isFrozen.value = false;
+        notificationText.value = "";
+        _showTimerFinishedNotification("System Online", "Freeze Protocol Ended");
+      }
     }
 
-    // --- HINT 2: LOCKED FOR 10 MINS (600s) ---
-    int h2Left = 600 - secondsElapsed;
-    if (h2Left <= 0) {
-      isHint2Locked.value = false;
-      hint2TimerText.value = "AVAILABLE";
-      hint2UnlockTime.value = 0;
-    } else {
-      isHint2Locked.value = true;
-      hint2TimerText.value = "LOCKED: ${_formatTime(h2Left)}";
-      hint2UnlockTime.value = h2Left;
+    // 2. INVISIBILITY TIMER
+    if (isInvisible.value && invisibilityDuration.value > 0) {
+      invisibilityDuration.value--;
+      if (invisibilityDuration.value == 0) {
+        isInvisible.value = false;
+        _showTimerFinishedNotification("Visible", "Cloaking Device Depleted");
+      }
+    }
+
+    // 3. METER OFF TIMER
+    if (isMeterOff.value && meterOffDuration.value > 0) {
+      meterOffDuration.value--;
+      if (meterOffDuration.value == 0) {
+        isMeterOff.value = false; // Optimistic update
+        _showTimerFinishedNotification("Meter Restored", "Signal Interference Cleared");
+      }
+    }
+
+    // 4. IMMUNITY TIMER
+    if (isImmune.value && immunityDuration.value > 0) {
+      immunityDuration.value--;
+      if (immunityDuration.value == 0) {
+        isImmune.value = false;
+        _showTimerFinishedNotification("Shield Down", "Immunity Expired");
+      }
+    }
+
+    // 5. HINT UNLOCK TIMERS
+    if (prevClueSolvedTime.value.isNotEmpty) {
+      DateTime now = DateTime.now();
+      DateTime startTime = DateTime.parse(prevClueSolvedTime.value); 
+      int secondsElapsed = now.difference(startTime).inSeconds;
+
+      int h1Left = 300 - secondsElapsed;
+      if (h1Left <= 0) {
+        if (isHint1Locked.value) { isHint1Locked.value = false; _showTimerFinishedNotification("Hint 1", "Now Available"); }
+        hint1TimerText.value = "AVAILABLE"; hint1UnlockTime.value = 0; 
+      } else {
+        isHint1Locked.value = true; hint1TimerText.value = "LOCKED: ${_formatTime(h1Left)}"; hint1UnlockTime.value = h1Left; 
+      }
+
+      int h2Left = 600 - secondsElapsed;
+      if (h2Left <= 0) {
+        if (isHint2Locked.value) { isHint2Locked.value = false; _showTimerFinishedNotification("Hint 2", "Now Available"); }
+        hint2TimerText.value = "AVAILABLE"; hint2UnlockTime.value = 0; 
+      } else {
+        isHint2Locked.value = true; hint2TimerText.value = "LOCKED: ${_formatTime(h2Left)}"; hint2UnlockTime.value = h2Left; 
+      }
     }
   }
 
@@ -257,9 +332,19 @@ class HomeController extends GetxController {
     return "${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}";
   }
 
-  // =========================================================
+  void _showTimerFinishedNotification(String title, String msg) {
+    if (Get.isSnackbarOpen) return; // Prevent spam
+    Get.snackbar(
+      title, msg,
+      backgroundColor: Colors.white,
+      colorText: Colors.black,
+      icon: Icon(Icons.notifications_active, color: brandBlue),
+      duration: Duration(seconds: 4),
+      snackPosition: SnackPosition.TOP
+    );
+  }
+
   // 3. LEADERBOARD LISTENER 
-  // =========================================================
   void _startLeaderboardListener() {
     _leaderboardSub = _allTeamsRef.onValue.listen((event) {
       if (!event.snapshot.exists) return;
@@ -307,9 +392,7 @@ class HomeController extends GetxController {
     });
   }
 
-  // =========================================================
   // 4. API CALLS 
-  // =========================================================
 
   Future<void> fetchActiveClue() async {
     try {
@@ -323,32 +406,35 @@ class HomeController extends GetxController {
       );
 
       var body = jsonDecode(response.body);
-      print(body);
 
-      if (response.statusCode == 200 && body['status'] == "1") {
-        var data = body['data'];
+      if (response.statusCode == 200) {
         
-        activeClue.value = {
-          "type": data['clue_type'] ?? "text",
-          "content": data['clue'] ?? "Error loading clue",
-        };
+        // CASE 1: NORMAL GAMEPLAY
+        if (body['status'] == "1") {
+          var data = body['data'];
+          activeClue.value = {
+            "type": data['clue_type'] ?? "text",
+            "content": data['clue'] ?? "Error loading clue",
+          };
 
-        //  FIX: Use the content sent by backend (it will be null if locked)
-        if (data['hint1'] != null) {
-           hint1.assignAll({ 
-             "unlocked": true, 
-             "content": data['hint1'], 
-             "type": data['hint1_type'] ?? "text" 
-           });
-        }
+          if (data['hint1'] != null) {
+             hint1.assignAll({ "unlocked": true, "content": data['hint1'], "type": data['hint1_type'] ?? "text" });
+          }
+          if (data['hint2'] != null) {
+             hint2.assignAll({ "unlocked": true, "content": data['hint2'], "type": data['hint2_type'] ?? "text" });
+          }
+        } 
         
-        if (data['hint2'] != null) {
-           hint2.assignAll({ 
-             "unlocked": true, 
-             "content": data['hint2'], 
-             "type": data['hint2_type'] ?? "text" 
-           });
+        // ✅ CASE 2: VICTORY (GAME OVER)
+        else if (body['status'] == "2") {
+           Get.offAll(() => VictoryView()); // Navigate to Victory Screen
+        } 
+        
+        // CASE 3: ERROR / LOADING
+        else {
+           activeClue.value = {"type": "text", "content": "Error: ${body['message'] ?? 'Clue not found'}"};
         }
+
       } else {
         activeClue.value = {"type": "text", "content": "Error: ${body['message'] ?? 'Clue not found'}"};
       }
@@ -358,7 +444,6 @@ class HomeController extends GetxController {
   }
 
     Future<void> _pollMeterReading() async {
-    if (isMeterOff.value || isFrozen.value) return; 
     
     try {
       String baseUrl = StorageService.to.getBaseUrl();
@@ -383,7 +468,7 @@ class HomeController extends GetxController {
            double dist = double.parse(body['distance'].toString());
            distanceToClue.value = dist;
            
-           // ✅ TRIGGER OPTIMIZATION
+           // TRIGGER OPTIMIZATION
            _adjustPollingRate(dist);
         }
       }
@@ -391,9 +476,7 @@ class HomeController extends GetxController {
       print("❌ Meter Polling Error: $e");
      }
   }
-  // =========================================================
   // 5. MAP & GPS LOGIC
-  // =========================================================
 
   Future<void> _startTracking() async {
     try {
@@ -506,9 +589,7 @@ class HomeController extends GetxController {
     }
   }
 
-  // =========================================================
   // 6. ACTIONS & MENUS
-  // =========================================================
 
   void unlockHint(int hintNumber) {
     // 1. Check if Locked locally first
@@ -585,19 +666,6 @@ class HomeController extends GetxController {
        backgroundColor: Colors.red, colorText: Colors.white);
   }
 
-  void selectPowerUp(Map<String, dynamic> power) {
-    if (points.value < power['cost']) {
-      Get.snackbar("Insufficient Funds", "Need ${power['cost']} PTS", backgroundColor: Colors.red, colorText: Colors.white);
-      return;
-    }
-    Get.to(() => TeamSelectionView(power: power), transition: Transition.rightToLeft);
-  }
-
-  void executePowerUp(Map<String, dynamic> power, Map<String, dynamic> targetTeam) async {
-    Get.back(); Get.back(); 
-    Get.snackbar("Command Sent", "Deploying ${power['name']}...", backgroundColor: power['color'], colorText: Colors.black);
-  }
-
   void showLeaderboard() => Get.to(() => LeaderboardView(), transition: Transition.downToUp);
   void showPowerUps() => Get.to(() => PowerUpView(), transition: Transition.downToUp);
   void showDurations() => Get.to(() => TimersView(), transition: Transition.downToUp, fullscreenDialog: true);
@@ -626,4 +694,72 @@ class HomeController extends GetxController {
     final Uri uri = Uri.parse(url);
     if (!await launchUrl(uri)) Get.snackbar("Error", "Could not open link");
   }
+
+  // POWER UP LOGIC
+  void selectPowerUp(Map<String, dynamic> power) {
+    if (points.value < power['cost']) {
+      Get.snackbar("Insufficient Funds", "Need ${power['cost']} PTS", 
+        backgroundColor: Colors.red, colorText: Colors.white);
+      return;
+    }
+
+    if (power['requiresTarget'] == true) {
+      // Navigate to Target Selection
+      Get.to(() => TeamSelectionView(power: power), transition: Transition.rightToLeft);
+    } else {
+      // Self-Cast (Instant)
+      Get.defaultDialog(
+        title: "ACTIVATE ${power['name']}?",
+        titleStyle: TextStyle(fontFamily: 'Orbitron', fontWeight: FontWeight.bold),
+        content: Text("Cost: ${power['cost']} PTS", style: TextStyle(fontFamily: 'Rajdhani')),
+        textConfirm: "ACTIVATE",
+        textCancel: "CANCEL",
+        confirmTextColor: Colors.white,
+        buttonColor: brandBlue,
+        onConfirm: () {
+          Get.back();
+          executePowerUp(power, null);
+        }
+      );
+    }
+  }
+
+  Future<void> executePowerUp(Map<String, dynamic> power, Map<String, dynamic>? targetTeam) async {
+    // If coming from TeamSelectionView, we might need to close it first
+    if (power['requiresTarget'] == true) {
+      Get.back(); // Close Selection View
+    }
+
+    Get.snackbar("Processing...", "Contacting Satellite...", 
+      showProgressIndicator: true, backgroundColor: Colors.black54, colorText: Colors.white);
+
+    try {
+      String baseUrl = StorageService.to.getBaseUrl();
+      String? token = StorageService.to.getToken();
+      
+      var bodyData = {
+        "power_id": power['id'],
+        "target_tid": targetTeam != null ? targetTeam['id'] : null
+      };
+
+      var response = await http.post(
+        Uri.parse('$baseUrl/game/use-powerup'),
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer $token" },
+        body: jsonEncode(bodyData)
+      );
+
+      var body = jsonDecode(response.body);
+
+      if (response.statusCode == 200 && body['status'] == "1") {
+        Get.snackbar("SUCCESS", body['message'], 
+          backgroundColor: Colors.green, colorText: Colors.white, duration: Duration(seconds: 4));
+      } else {
+        Get.snackbar("FAILED", body['message'] ?? "Unknown Error", 
+          backgroundColor: Colors.red, colorText: Colors.white, duration: Duration(seconds: 4));
+      }
+    } catch (e) {
+      Get.snackbar("Error", "Connection Failed", backgroundColor: Colors.red, colorText: Colors.white);
+    }
+  }
+
 }

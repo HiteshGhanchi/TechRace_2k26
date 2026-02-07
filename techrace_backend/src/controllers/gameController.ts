@@ -18,7 +18,6 @@ import { getDistance } from 'geolib';
  */
 
 // --- HELPER 1: Add Clue to Firestore (Static Content) ---
-// ✅ This handles the "Heavy" data (Text, URLs, Types)
 const addClueFirestore = async (cid: string, data: any) => {
   try {
     const docRef = db.collection('clues').doc(cid);
@@ -54,7 +53,6 @@ const addClueFirestore = async (cid: string, data: any) => {
 };
 
 // --- HELPER 2: Add Clue to Realtime DB (For Meter Logic) ---
-// ✅ FIXED: Removed redundant text data. Now only stores coordinates.
 const addClueRT = async (cid: string, data: any) => {
   try {
     const ref = rtdb.ref(`clues/${cid}`);
@@ -155,32 +153,39 @@ export const getGameTime = async (req: Request, res: Response) => {
 export const getNextClue = async (req: Request, res: Response) => {
   try {
     const tid = req.user.tid; 
+    const teamRef = rtdb.ref(`teams/${tid}`);
+    const teamSnap = await teamRef.once('value');
+    if (!teamSnap.exists()) return res.status(404).json({ status: "0", message: "Team not found" });
 
-    // 1. Fetch Team Progress
-    const teamSnap = await rtdb.ref(`teams/${tid}`).once('value');
-    if (!teamSnap.exists()) {
-        return res.status(404).json({ status: "0", message: "Team not found" });
+    // Sanitize
+    const teamData = await sanitizeTeamState(teamRef, teamSnap.val());
+    
+    const currentClueNo = teamData.current_clue_no || 1;
+
+    // ✅ CHECK FOR VICTORY
+    // Fetch 'last_clue' from settings (default to 12 if missing)
+    const settingsSnap = await rtdb.ref('last_clue').once('value');
+    const lastClue = settingsSnap.exists() ? Number(settingsSnap.val()) : 12;
+
+    // If current clue > last clue, the race is over!
+    if (currentClueNo > lastClue) {
+        return res.json({ 
+            status: "2", 
+            message: "VICTORY! You have completed the race.",
+            final_balance: teamData.balance || 0
+        });
     }
 
-    const teamData = teamSnap.val();
-    
-    // 2. Determine Target CID
-    const currentClueNo = teamData.current_clue_no || 1;
+    // ... (Existing logic for finding next clue) ...
     const route = teamData.route || 1; 
     const targetCid = `${currentClueNo}${route}`;
 
-    // 3. Fetch Clue CONTENT from Firestore
     const clueDoc = await db.collection('clues').doc(targetCid).get();
-
-    if (!clueDoc.exists) {
-      return res.status(404).json({ status: "0", message: "Clue content missing in DB" });
-    }
+    if (!clueDoc.exists) return res.status(404).json({ status: "0", message: "Clue content missing in DB" });
 
     const clueData = clueDoc.data();
-
     const isH1Unlocked = teamData.hint_1 && teamData.hint_1 !== "-999";
     const isH2Unlocked = teamData.hint_2 && teamData.hint_2 !== "-999";
-
 
     res.json({
       status: "1",
@@ -188,22 +193,18 @@ export const getNextClue = async (req: Request, res: Response) => {
         cid: targetCid,
         clue: clueData?.clue,
         clue_type: clueData?.clue_type || "text",
-        
         hint1: isH1Unlocked ? clueData?.hint1 : null, 
         hint1_type: clueData?.hint1_type || "text", 
-        
         hint2: isH2Unlocked ? clueData?.hint2 : null,
         hint2_type: clueData?.hint2_type || "text",
       }
     });
-
   } catch (error) {
     console.error("Get Clue Error:", error);
     res.status(500).json({ status: "0", message: "Server Error" });
   }
 };
 
-// --- 4. SECURE METER READING (The Polling API) ---
 export const getMeterReading = async (req: Request, res: Response) => {
   try {
     const tid = req.user.tid;
@@ -216,8 +217,7 @@ export const getMeterReading = async (req: Request, res: Response) => {
     const teamRef = rtdb.ref(`teams/${tid}`);
     const teamSnap = await teamRef.once('value');
     if (!teamSnap.exists()) return res.status(404).json({ status: "0", message: "Team not found" });
-
-    const teamData = teamSnap.val();
+    const teamData = await sanitizeTeamState(teamRef, teamSnap.val());
 
     // OPTIMIZATION LOGIC 
     // We only write to the DB if the team has moved > 10 meters.
@@ -294,8 +294,12 @@ export const buyHint = async (req: Request, res: Response) => {
     const teamRef = rtdb.ref(`teams/${tid}`);
     const snap = await teamRef.once('value');
     if (!snap.exists()) return res.status(404).json({ status: "0", message: "Team not found" });
+    const teamData = await sanitizeTeamState(teamRef, snap.val());
 
-    const teamData = snap.val();
+    const freezeStatus = isTeamFrozen(teamData);
+    if (freezeStatus.isFrozen) {
+      return res.json({ status: "0", message: `System Frozen! Wait ${freezeStatus.remaining}s` });
+    }
 
     // 1. Check if already unlocked
     if (teamData[`hint_${hint_no}`] && teamData[`hint_${hint_no}`] !== "-999") {
@@ -356,4 +360,259 @@ export const buyHint = async (req: Request, res: Response) => {
     console.error("Buy Hint Error:", error);
     res.status(500).json({ status: "0", message: "Server Error" });
   }
+};
+
+export const usePowerUp = async (req: Request, res: Response) => {
+  try {
+    const tid = req.user.tid; // My Team ID
+    const { power_id, target_tid } = req.body; 
+
+    if (!power_id) return res.status(400).json({ status: "0", message: "Missing PowerUp ID" });
+
+    const myTeamRef = rtdb.ref(`teams/${tid}`);
+    const mySnap = await myTeamRef.once('value');
+    if (!mySnap.exists()) return res.status(404).json({ status: "0", message: "My team not found" });
+    
+    const myData = await sanitizeTeamState(myTeamRef, mySnap.val());
+    const myBalance = myData.balance || 0;
+
+    const freezeStatus = isTeamFrozen(myData);
+    if (freezeStatus.isFrozen) {
+        if (power_id !== 'reverseFreezeTeam') {
+            return res.json({ status: "0", message: `You are Frozen! Cannot use PowerUps.` });
+        }
+    }
+
+    let cost = 0;
+    const updates: any = {};
+    const now = new Date();
+    let customSuccessMsg = "PowerUp Activated!";
+
+    // --- LOGIC SWITCH ---
+    switch (power_id) {
+        
+        // 1. FREEZE TEAM (Attack)
+        case 'freezeTeam':
+            cost = 125;
+            if (!target_tid) return res.json({ status: "0", message: "Target required" });
+            if (target_tid === tid) return res.json({ status: "0", message: "Cannot freeze yourself idiot!" });
+
+            const targetFreezeRef = rtdb.ref(`teams/${target_tid}`);
+            const targetFreezeSnap = await targetFreezeRef.once('value');
+            if (!targetFreezeSnap.exists()) return res.json({ status: "0", message: "Target not found" });
+            
+            const tfData = targetFreezeSnap.val();
+            
+            // Check Immunity (Cannot be frozen for 15 mins after unfreeze)
+            if (tfData.immune_until && new Date(tfData.immune_until) > now) {
+                return res.json({ status: "0", message: "Target is immune to freezing!" });
+            }
+            
+            // Check Invisibility (Cannot freeze invisible teams)
+            if (tfData.invisible_until && new Date(tfData.invisible_until) > now) {
+                return res.json({ status: "0", message: "Target is invisible (Ghost Protocol active)" });
+            }
+
+            // Apply Freeze (10 mins)
+            await targetFreezeRef.update({
+                freezed_on: now.toISOString(),
+                frozen_by: tid, // Track attacker for Reverse Freeze
+                freeze_duration_mins: 10
+            });
+            break;
+
+        // 2. METER OFF (Attack)
+        case 'meterOff':
+            cost = 100;
+            if (!target_tid) return res.json({ status: "0", message: "Target required" });
+            if (target_tid === tid) return res.json({ status: "0", message: "Cannot stop your own meter idiot!" });
+
+
+            // invivisbility check
+            const targetMeterSnap = await rtdb.ref(`teams/${target_tid}`).once('value');
+            const tmData = targetMeterSnap.val();
+            if (tmData.invisible_until && new Date(tmData.invisible_until) > now) {
+                return res.json({ status: "0", message: "Target is invisible (Ghost Protocol)!" });
+            }
+            
+            // Apply Meter Jam (15 mins)
+            const meterExpire = new Date(now.getTime() + 15 * 60000);
+            await rtdb.ref(`teams/${target_tid}`).update({
+                is_meter_off: true,
+                meter_off_until: meterExpire.toISOString()
+            });
+            break;
+
+        // 3. INVISIBILITY (Buff Self)
+        case 'invisible':
+            cost = 130;
+            // Apply Invisibility (10 mins)
+            const invisExpire = new Date(now.getTime() + 10 * 60000);
+            updates['invisible_until'] = invisExpire.toISOString();
+            break;
+
+        // 4. SKIP LOCATION (Buff Self)
+        case 'guessLocation':
+            cost = 275;
+            
+            if (myData.skip_used === true) {
+                return res.json({ status: "0", message: "You already used your 1 Skip!" });
+            }
+
+            const settingsSnap = await rtdb.ref('last_clue').once('value');
+            const lastClue = settingsSnap.exists() ? Number(settingsSnap.val()) : 12; 
+            if ((myData.current_clue_no || 1) >= (lastClue - 1)) {
+                return res.json({ status: "0", message: "Cannot skip past level 11." });
+            }
+
+            // Execute Skip
+            const nextClue = (myData.current_clue_no || 1) + 1;
+            const randomRoute = Math.floor(Math.random() * 2) + 1;
+            
+            updates['current_clue_no'] = nextClue;
+            updates['cid'] = `${nextClue}${randomRoute}`;
+            updates['route'] = randomRoute;
+            updates['skip_used'] = true;
+            updates['prev_clue_solved_timestamp'] = now.toISOString();
+            updates['hint_1'] = "-999";
+            updates['hint_2'] = "-999";
+            break;
+
+        // 5. REVERSE FREEZE (Reaction)
+        case 'reverseFreezeTeam':
+            cost = 175;
+            
+            // Must be currently frozen
+            if (!myData.freezed_on) {
+                return res.json({ status: "0", message: "You are not frozen!" });
+            }
+
+            // Check 60s Window
+            const frozenTime = new Date(myData.freezed_on);
+            const diffSeconds = (now.getTime() - frozenTime.getTime()) / 1000;
+            if (diffSeconds > 60) {
+                return res.json({ status: "0", message: "Too late! Must use within 60s." });
+            }
+
+            const attackerId = myData.frozen_by;
+            if (!attackerId) return res.json({ status: "0", message: "Attacker unknown." });
+
+            // 1. Unfreeze Self
+            updates['freezed_on'] = null; 
+            updates['frozen_by'] = null;
+            // Add immunity for 15 mins
+            const immuneExpire = new Date(now.getTime() + 15 * 60000);
+            updates['immune_until'] = immuneExpire.toISOString();
+
+            const attackerSnap = await rtdb.ref(`teams/${attackerId}`).once('value');
+            if (attackerSnap.exists()) {
+                const attackerData = attackerSnap.val();
+                
+                if (attackerData.invisible_until && new Date(attackerData.invisible_until) > now) {
+                    customSuccessMsg = "Unfrozen! But Attacker was Invisible & dodged the freeze.";
+                } else {
+                    // Attacker is vulnerable -> FREEZE THEM
+                    await rtdb.ref(`teams/${attackerId}`).update({ 
+                        freezed_on: now.toISOString(), 
+                        freeze_duration_mins: 10, 
+                        frozen_by: "REVERSED" 
+                    });
+                    customSuccessMsg = "REVERSED! You are free & Attacker is frozen.";
+                }
+            }
+            break;
+
+        default:
+            return res.status(400).json({ status: "0", message: "Invalid PowerUp ID" });
+    }
+
+    // --- CHECK BALANCE & EXECUTE ---
+    if (myBalance < cost) {
+        return res.json({ status: "0", message: `Insufficient Funds. Need ${cost} PTS.` });
+    }
+
+    // Deduct Balance & Apply Self Updates
+    updates['balance'] = myBalance - cost;
+    await myTeamRef.update(updates);
+
+    res.json({ 
+        status: "1", 
+        message: "PowerUp Activated!", 
+        deducted: cost 
+    });
+
+  } catch (error) {
+    console.error("PowerUp Error:", error);
+    res.status(500).json({ status: "0", message: "Server Error" });
+  }
+};
+
+
+// HELPERS
+const isTeamFrozen = (teamData: any): { isFrozen: boolean; remaining: number } => {
+  if (teamData.freezed_on) {
+    const freezeTime = new Date(teamData.freezed_on);
+    const duration = teamData.freeze_duration_mins || 10; // Default 10 mins
+    const unfreezeTime = new Date(freezeTime.getTime() + duration * 60000);
+    const now = new Date();
+
+    if (now < unfreezeTime) {
+      const remaining = Math.ceil((unfreezeTime.getTime() - now.getTime()) / 1000);
+      return { isFrozen: true, remaining };
+    }
+  }
+  return { isFrozen: false, remaining: 0 };
+};
+
+const sanitizeTeamState = async (teamRef: any, teamData: any) => {
+  const updates: any = {};
+  const now = new Date();
+  let hasChanges = false;
+
+  // 1. Check FREEZE Expiry
+  if (teamData.freezed_on) {
+    const freezeTime = new Date(teamData.freezed_on);
+    const duration = teamData.freeze_duration_mins || 10;
+    const unfreezeTime = new Date(freezeTime.getTime() + duration * 60000);
+    
+    if (now > unfreezeTime) {
+      updates['freezed_on'] = null;
+      updates['frozen_by'] = null;
+      updates['freeze_duration_mins'] = null;
+      hasChanges = true;
+    }
+  }
+
+  // 2. Check INVISIBILITY Expiry
+  if (teamData.invisible_until) {
+    if (now > new Date(teamData.invisible_until)) {
+      updates['invisible_until'] = null;
+      hasChanges = true;
+    }
+  }
+
+  // 3. Check IMMUNITY Expiry
+  if (teamData.immune_until) {
+    if (now > new Date(teamData.immune_until)) {
+      updates['immune_until'] = null;
+      hasChanges = true;
+    }
+  }
+
+  // 4. Check METER JAM Expiry
+  if (teamData.meter_off_until) {
+    if (now > new Date(teamData.meter_off_until)) {
+      updates['is_meter_off'] = false;
+      updates['meter_off_until'] = null;
+      hasChanges = true;
+    }
+  }
+
+  // Apply updates if needed
+  if (hasChanges) {
+    await teamRef.update(updates);
+    return { ...teamData, ...updates }; // Return clean data
+  }
+  
+  return teamData; // Return original if no changes
 };
