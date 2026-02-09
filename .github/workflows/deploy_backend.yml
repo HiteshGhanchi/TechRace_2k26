@@ -19,7 +19,7 @@ jobs:
 
       - name: Deploy to Railway
         working-directory: ./techrace_backend # Go into the subfolder
-        run: railway up --service YourServiceName --detach
+        run: railway up --service TechRace-Backend --detach
         env:
           # You get this token from Railway Dashboard -> Settings -> Tokens
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
