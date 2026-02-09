@@ -1,0 +1,25 @@
+{
+    "name": "TechRace Backend",
+    "dockerComposeFile": "../docker-compose.yml",
+    // This must match the service name in docker-compose.yml
+    "service": "backend", 
+    // This must match the WORKDIR in your Dockerfile.dev
+    "workspaceFolder": "/app",
+    // The "Magic": Auto-install extensions for anyone who opens this
+    "customizations": {
+        "vscode":{
+            "extensions": [
+                "dbaeumer.vscode-eslint",      // Linter
+                "esbenp.prettier-vscode",      // Formatter
+                "eg2.ts-node-dev"              // TypeScript Debugger helpers
+            ],
+            "settings": {
+                "editor.formatOnSave": true
+            }
+        }
+    },
+    
+    // Connect as 'root' or 'node'? 
+    // 'root' is easier for installing extra global tools if needed.
+    "remoteUser": "root"
+}
