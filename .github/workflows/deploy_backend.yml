@@ -5,6 +5,7 @@ on:
     branches: [ "main" ]
     paths:
       - 'techrace_backend/**' 
+      - '.github/workflows/deploy_backend.yml'
 
 jobs:
   deploy:
