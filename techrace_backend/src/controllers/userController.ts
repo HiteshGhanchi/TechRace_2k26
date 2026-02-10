@@ -82,8 +82,9 @@ const addTeamRT = async (tid: string, data: any) => {
       hint_2: "-999",
 
       // 6. Security / Anti-Cheat
-      logout_loc_lat: -999,
-      logout_loc_lng: -999,
+      last_lat: -999,
+      last_lng: -999,
+      
       registered_at: new Date().toISOString()
     });
     

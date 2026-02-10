@@ -28,17 +28,6 @@ class SplashController extends GetxController {
 
     await Future.delayed(Duration(seconds: 2));
 
-    // 1. Fetch URL
-    try {
-      final ref = FirebaseDatabase.instance.ref("base_url");
-      final snapshot = await ref.get();
-      if (snapshot.exists) {
-        StorageService.to.writeBaseUrl(snapshot.value.toString());
-      }
-    } catch (e) {
-      print("⚠️ Offline Mode");
-    }
-
     // 2. SMART NAVIGATION
     if (StorageService.to.hasToken) {
       String tid = StorageService.to.getTeamId();

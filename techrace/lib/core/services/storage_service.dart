@@ -1,5 +1,6 @@
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
+import 'package:firebase_database/firebase_database.dart';
 
 class StorageService extends GetxService {
   static StorageService get to => Get.find();
@@ -9,7 +10,29 @@ class StorageService extends GetxService {
 
   Future<StorageService> init() async {
     await GetStorage.init();
+    _startUrlListener();
     return this;
+  }
+
+  void _startUrlListener() {
+    try {
+      DatabaseReference ref = FirebaseDatabase.instance.ref("base_url");
+
+      ref.onValue.listen((event) {
+        if (event.snapshot.exists) {
+          String newUrl = event.snapshot.value.toString();
+
+          if (newUrl.endsWith("/")) {
+            newUrl = newUrl.substring(0, newUrl.length - 1);
+          }
+
+          writeBaseUrl(newUrl);
+        }
+      }, onError: (error) {
+      });
+    } catch (e) {
+      print("⚠️ Failed to start URL listener: $e");
+    }
   }
 
   void writeBaseUrl(String url) {
@@ -26,7 +49,7 @@ class StorageService extends GetxService {
        return savedUrl;
     }
 
-    return "http://10.0.2.2:3000"; 
+    return "https://techrace-backend-production-4b2f.up.railway.app/api"; 
   }
 
   void writeToken(String token) => _box.write('token', token);

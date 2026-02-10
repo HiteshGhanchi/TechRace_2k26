@@ -13,8 +13,8 @@ interface TeamFirestore {
 
 interface TeamRealtime {
   state: string; 
-  logout_loc_lat: number;
-  logout_loc_lng: number;
+  last_lng: number;
+  last_lat: number;
   current_clue_no: number;
 }
 
@@ -84,10 +84,10 @@ export const loginTeam = async (req: Request, res: Response) => {
 
     // Anti-Cheat: Distance Check
     if(gameData.state === "Playing"){
-        if (gameData.logout_loc_lat && gameData.logout_loc_lat !== -999) {
+        if (gameData.last_lat && gameData.last_lng !== -999) {
           const distance = getDistance(
               { latitude: curr_lat, longitude: curr_lng },
-              { latitude: gameData.logout_loc_lat, longitude: gameData.logout_loc_lng }
+              { latitude: gameData.last_lat, longitude: gameData.last_lng }
           );
           
           if (distance > 250) {
@@ -144,8 +144,8 @@ export const logoutTeam = async (req: Request, res: Response) => {
     // 2. UPDATE REALTIME DB
     if (curr_lat !== undefined && curr_lng !== undefined) {
       await rtdb.ref(`teams/${tid}`).update({
-        logout_loc_lat: curr_lat,
-        logout_loc_lng: curr_lng
+        last_lat: curr_lat,
+        last_lng: curr_lng
       });
     }
 
