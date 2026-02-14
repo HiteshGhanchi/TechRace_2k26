@@ -9,6 +9,7 @@ import '../../../core/services/storage_service.dart';
 import '../../../core/services/location_handler.dart';
 import '../../home/views/home_view.dart';
 import '../../auth/views/login_view.dart';
+import '../../../core/services/auth_service.dart';
 
 class WaitingController extends GetxController {
   // Observable State
@@ -28,6 +29,8 @@ class WaitingController extends GetxController {
   
   // ✅ FIX 1: Make duration an Observable (RxInt) so the UI listens to it
   var duration = 0.obs; 
+  var targetTimeIso = "".obs;
+  var hasStarted = false.obs;
 
   late DatabaseReference _teamStateRef;
 
@@ -61,24 +64,28 @@ class WaitingController extends GetxController {
       var body = jsonDecode(response.body);
 
       if (response.statusCode == 200 && body['status'] == "1") {
-        int secondsLeft = body['data']['remaining_seconds'];
+        targetTimeIso.value = body['data']['target_time_iso'] ?? "";
+        DateTime now = DateTime.now();
+        int secondsLeft = 0;
+        try {
+          final target = DateTime.parse(targetTimeIso.value);
+          secondsLeft = target.isAfter(now) ? target.difference(now).inSeconds : 0;
+        } catch (e) {
+          secondsLeft = int.tryParse(body['data']['remaining_seconds'].toString()) ?? 0;
+        }
         print("✅ Timer Received: $secondsLeft seconds");
 
+        duration.value = secondsLeft;
         if (secondsLeft <= 0) {
-          // ✅ FIX 3: Use .value to update RxInt
-          duration.value = 0; 
           _handleTimerComplete(); 
-        } else {
-          // ✅ FIX 3: Use .value to update RxInt
-          duration.value = secondsLeft;
-          
-          // Delay to ensure Widget is built before restarting
+        } else if (!hasStarted.value) {
           Future.delayed(Duration(milliseconds: 500), () {
-             try {
-               timerController.restart(duration: duration.value);
-             } catch (e) {
-               print("⚠️ Timer widget not ready yet: $e");
-             }
+            try {
+              timerController.start();
+              hasStarted.value = true;
+            } catch (e) {
+              print("⚠️ Timer start failed: $e");
+            }
           });
         }
       }
@@ -146,9 +153,7 @@ class WaitingController extends GetxController {
 
   Future<void> logout() async {
     Get.dialog(Center(child: CircularProgressIndicator()), barrierDismissible: false);
-    
     double lat = 0.0, lng = 0.0;
-
     try {
       Position? pos = await LocationHandler.getCurrentPosition();
       if (pos != null) { lat = pos.latitude; lng = pos.longitude; }
@@ -158,19 +163,32 @@ class WaitingController extends GetxController {
       return; 
     }
 
-    try {
-      String baseUrl = StorageService.to.getBaseUrl();
-      String tid = StorageService.to.getTeamId();
-      
-      await http.post(
-        Uri.parse('$baseUrl/auth/logout'),
-        headers: {"Content-Type": "application/json"},
-        body: jsonEncode({ "tid": tid, "curr_lat": lat, "curr_lng": lng }),
-      );
-    } catch (e) { print("Logout API Failed"); }
+    final tid = StorageService.to.getTeamId();
+    final token = StorageService.to.getToken();
+    if (token == null) {
+      Get.back();
+      Get.snackbar("Session Missing", "Please login again", backgroundColor: Colors.red, colorText: Colors.white);
+      StorageService.to.clearSession();
+      Get.offAll(() => LoginView());
+      return;
+    }
 
-    Get.back();
-    StorageService.to.clearSession();
-    Get.offAll(() => LoginView());
+    try {
+      final status = await AuthService.logout(tid: tid, lat: lat, lng: lng);
+      Get.back();
+      if (status == 200) {
+        StorageService.to.clearSession();
+        Get.offAll(() => LoginView());
+      } else if (status == 401) {
+        Get.snackbar("Session Expired", "Please login again", backgroundColor: Colors.orange, colorText: Colors.white);
+        StorageService.to.clearSession();
+        Get.offAll(() => LoginView());
+      } else {
+        Get.snackbar("Logout Failed", "Please try again", backgroundColor: Colors.red, colorText: Colors.white);
+      }
+    } catch (e) {
+      Get.back();
+      Get.snackbar("Network Error", "Could not contact server", backgroundColor: Colors.red, colorText: Colors.white);
+    }
   }
 }

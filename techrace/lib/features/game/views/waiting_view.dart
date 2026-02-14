@@ -26,39 +26,42 @@ class _WaitingViewState extends State<WaitingView> {
 
   @override
   Widget build(BuildContext context) {
-    // 0. GAME OVERLAY (Runs on top of everything if active)
-    if (showGame) {
-      return ConnectFourGame(onClose: () => setState(() => showGame = false));
-    }
-
     return Scaffold(
       backgroundColor: BrandColors.darkBg,
-      body: Obx(() {
-        String state = controller.currentState.value;
+      body: Stack(
+        children: [
+          Obx(() {
+            String state = controller.currentState.value;
 
-        // 1. REGISTRATION STATE (Your Exact Design)
-        if (state == "WaitingForReg") {
-          return _buildRegistrationView();
-        } 
-        
-        // 2. WAITING FOR START (Dark/Neon + Game)
-        else if (state == "WaitingForGameStart") {
-          return _buildGameStartView();
-        } 
-        
-        // 3. BANNED STATE (Dark/Red)
-        else if (state == "Banned") {
-          return _buildBannedView();
-        } 
-        
-        // 4. GAME OVER STATE (Dark/Gold)
-        else if (state == "GameOver") {
-          return _buildGameOverView();
-        }
-        
-        // Fallback
-        return _buildRegistrationView();
-      }),
+            // 1. REGISTRATION STATE (Your Exact Design)
+            if (state == "WaitingForReg") {
+              return _buildRegistrationView();
+            } 
+            
+            // 2. WAITING FOR START (Dark/Neon + Game)
+            else if (state == "WaitingForGameStart") {
+              return _buildGameStartView();
+            } 
+            
+            // 3. BANNED STATE (Dark/Red)
+            else if (state == "Banned") {
+              return _buildBannedView();
+            } 
+            
+            // 4. GAME OVER STATE (Dark/Gold)
+            else if (state == "GameOver") {
+              return _buildGameOverView();
+            }
+            
+            // Fallback
+            return _buildRegistrationView();
+          }),
+          if (showGame)
+            Positioned.fill(
+              child: ConnectFourGame(onClose: () => setState(() => showGame = false)),
+            ),
+        ],
+      ),
     );
   }
 
@@ -217,7 +220,7 @@ class _WaitingViewState extends State<WaitingView> {
                 textFormat: CountdownTextFormat.HH_MM_SS,
                 isReverse: true,
                 isReverseAnimation: true,
-                autoStart: true,
+                autoStart: false,
                 onComplete: () {
                   controller.onTimerComplete();
                 },

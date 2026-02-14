@@ -3,7 +3,7 @@ import requests
 
 BASE_URL = "https://techrace-backend-production-4b2f.up.railway.app/api" 
 ADMIN_ID = "0"
-ADMIN_PASSWORD = "admin123" 
+ADMIN_PASSWORD = "651" 
 
 def get_admin_token():
     try:

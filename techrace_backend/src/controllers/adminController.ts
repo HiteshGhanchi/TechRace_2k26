@@ -196,7 +196,22 @@ export const startGame = async (req: Request, res: Response) => {
     const updates: any = {};
     const teams = snapshot.val();
 
-    const gameStartTime = new Date().toISOString();
+    var gameStartTime = new Date().toISOString();
+
+    // if is_game_started is true, then use the real_start_time from db
+    const isGameStartedRef = rtdb.ref('is_game_started');
+    const isGameStartedSnap = await isGameStartedRef.once('value');
+    if (isGameStartedSnap.exists() && isGameStartedSnap.val() === true) {
+      const realStartTimeSnap = await rtdb.ref('real_start_time').once('value');
+      if (realStartTimeSnap.exists()) {
+        gameStartTime = realStartTimeSnap.val();
+      }
+    }
+    else {
+      // if is_game_started is false, then set it to true and set the real_start_time to current time
+      await isGameStartedRef.set(true);
+      await rtdb.ref('real_start_time').set(gameStartTime);
+    }
 
     // 2. Prepare Updates (Batch Operation)
     // We only update teams that are checked in

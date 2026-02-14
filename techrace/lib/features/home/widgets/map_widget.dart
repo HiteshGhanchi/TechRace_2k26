@@ -13,6 +13,13 @@ class MapWidget extends StatelessWidget {
       options: MapOptions(
         initialCenter: controller.myLocation.value, 
         initialZoom: 17.0,
+        minZoom: 8.0,  // Maharashtra state level - prevent excessive zoom out
+        maxZoom: 20.0, // Maximum zoom in
+        interactionOptions: InteractionOptions(
+          flags: InteractiveFlag.pinchZoom | InteractiveFlag.drag | InteractiveFlag.doubleTapZoom,
+          enableMultiFingerGestureRace: false,
+          pinchZoomThreshold: 20.0, // Reduce sensitivity
+        ),
         onTap: controller.onMapTap,
         onPositionChanged: (pos, hasGesture) {
           if (hasGesture) controller.isFollowingUser.value = false;
@@ -39,6 +46,47 @@ class MapWidget extends StatelessWidget {
 
         // 3. Markers
         MarkerLayer(markers: controller.markers.value),
+
+        // 4. Zoom Controls
+        Positioned(
+          right: 16,
+          bottom: 80,
+          child: Column(
+            children: [
+              FloatingActionButton(
+                heroTag: 'zoom_in',
+                mini: true,
+                backgroundColor: Colors.black.withOpacity(0.7),
+                onPressed: () {
+                  final currentZoom = controller.mapController.camera.zoom;
+                  if (currentZoom < 20.0) {
+                    controller.mapController.move(
+                      controller.mapController.camera.center,
+                      currentZoom + 1,
+                    );
+                  }
+                },
+                child: Icon(Icons.add, color: Colors.white, size: 20),
+              ),
+              SizedBox(height: 8),
+              FloatingActionButton(
+                heroTag: 'zoom_out',
+                mini: true,
+                backgroundColor: Colors.black.withOpacity(0.7),
+                onPressed: () {
+                  final currentZoom = controller.mapController.camera.zoom;
+                  if (currentZoom > 8.0) {
+                    controller.mapController.move(
+                      controller.mapController.camera.center,
+                      currentZoom - 1,
+                    );
+                  }
+                },
+                child: Icon(Icons.remove, color: Colors.white, size: 20),
+              ),
+            ],
+          ),
+        ),
       ],
     ));
   }

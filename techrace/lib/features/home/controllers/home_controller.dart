@@ -11,6 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/services/storage_service.dart';
 import '../../../core/services/location_handler.dart';
+import '../../../core/services/auth_service.dart';
 
 import '../../auth/views/login_view.dart';
 import '../views/leaderboard_view.dart';
@@ -482,7 +483,7 @@ class HomeController extends GetxController {
     try {
       Position? position = await LocationHandler.getCurrentPosition();
       if(position != null) {
-        myLocation.value = LatLng(position.latitude, position.longitude);
+        myLocation.value = _constrainToMaharashtra(position.latitude, position.longitude);
         _refreshMarkers();
         // Do NOT recenter automatically here to preserve manual routing view
       }
@@ -491,12 +492,40 @@ class HomeController extends GetxController {
     Geolocator.getPositionStream(
       locationSettings: LocationSettings(accuracy: LocationAccuracy.high, distanceFilter: 5)
     ).listen((pos) {
-      myLocation.value = LatLng(pos.latitude, pos.longitude);
+      final constrainedLocation = _constrainToMaharashtra(pos.latitude, pos.longitude);
+      myLocation.value = constrainedLocation;
       _refreshMarkers();
       if (isFollowingUser.value) {
         mapController.move(myLocation.value, 18.0);
       }
     });
+  }
+
+  LatLng _constrainToMaharashtra(double lat, double lng) {
+    // Maharashtra state bounds (approximate)
+    const double northBound = 22.0;   // Northern limit
+    const double southBound = 15.0;   // Southern limit  
+    const double eastBound = 82.0;    // Eastern limit
+    const double westBound = 72.0;    // Western limit
+    
+    // Mumbai area bounds (more restrictive for treasure hunt)
+    const double mumbaiNorth = 19.5;  // Mumbai northern limit
+    const double mumbaiSouth = 18.5;  // Mumbai southern limit
+    const double mumbaiEast = 73.5;   // Mumbai eastern limit
+    const double mumbaiWest = 72.5;   // Mumbai western limit
+    
+    // First try to constrain to Mumbai area, if outside then use Maharashtra bounds
+    double constrainedLat = lat.clamp(mumbaiSouth, mumbaiNorth);
+    double constrainedLng = lng.clamp(mumbaiWest, mumbaiEast);
+    
+    // If still outside Maharashtra, use Maharashtra bounds as fallback
+    if (constrainedLat < southBound || constrainedLat > northBound ||
+        constrainedLng < westBound || constrainedLng > eastBound) {
+      constrainedLat = lat.clamp(southBound, northBound);
+      constrainedLng = lng.clamp(westBound, eastBound);
+    }
+    
+    return LatLng(constrainedLat, constrainedLng);
   }
 
   void _refreshMarkers() {
@@ -673,16 +702,32 @@ class HomeController extends GetxController {
   void showQrCode() => Get.to(() => QrView(), transition: Transition.downToUp, fullscreenDialog: true);
 
   Future<void> logout() async {
+    String? token = StorageService.to.getToken();
+    if (token == null) {
+      Get.snackbar("Session Missing", "Please login again", backgroundColor: Colors.red, colorText: Colors.white);
+      StorageService.to.clearSession();
+      Get.offAll(() => LoginView());
+      return;
+    }
     try {
-      String baseUrl = StorageService.to.getBaseUrl();
-      await http.post(
-        Uri.parse('$baseUrl/auth/logout'),
-        headers: {"Content-Type": "application/json"},
-        body: jsonEncode({ "tid": tid, "curr_lat": myLocation.value.latitude, "curr_lng": myLocation.value.longitude }),
+      final status = await AuthService.logout(
+        tid: tid,
+        lat: myLocation.value.latitude,
+        lng: myLocation.value.longitude,
       );
-    } catch (e) {}
-    StorageService.to.clearSession();
-    Get.offAll(() => LoginView());
+      if (status == 200) {
+        StorageService.to.clearSession();
+        Get.offAll(() => LoginView());
+      } else if (status == 401) {
+        Get.snackbar("Session Expired", "Please login again", backgroundColor: Colors.orange, colorText: Colors.white);
+        StorageService.to.clearSession();
+        Get.offAll(() => LoginView());
+      } else {
+        Get.snackbar("Logout Failed", "Please try again", backgroundColor: Colors.red, colorText: Colors.white);
+      }
+    } catch (e) {
+      Get.snackbar("Network Error", "Could not contact server", backgroundColor: Colors.red, colorText: Colors.white);
+    }
   }
 
   Future<void> makePhoneCall(String phoneNumber) async {
