@@ -7,4 +7,5 @@ export interface Team {
   last_lng: number;
   score: number;
   balance: number;
+  prev_clue_solved_timestamp: string;
 }

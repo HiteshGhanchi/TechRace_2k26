@@ -21,7 +21,9 @@ export default function TopControlBar({ teams }: Props) {
   return (
     <div className="bg-[#0C1627] border-b border-cyan-500/10 px-6 py-2	">
 			<div className="flex justify-between items-center">
-				<div className="moving-gradient-png py-2" style={{height: '40px'}}/>
+				<div className="logo-glow-container" style={{height: '40px'}}>
+					<div className="moving-gradient-png py-2"/>
+				</div>
 				{/* <h1 className="text-lg font-bold tracking-widest uppercase">
 					TechRace 2k26
 				</h1> */}

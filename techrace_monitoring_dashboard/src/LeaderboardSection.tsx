@@ -12,7 +12,21 @@ interface Props {
 export default function LeaderboardSection({ teams, onFocus, followedTeamId, focusedTeamId, onFollow }: Props) {
   const sortedTeams = Object.entries(teams)
     .map(([id, team]) => ({ id, ...team }))
-    .sort((a, b) => b.score - a.score);
+    .sort((a, b) => {
+      
+      // Sort by current clue (descending)
+      if (b.current_clue_no !== a.current_clue_no) {
+        return b.current_clue_no - a.current_clue_no;
+      }
+
+      // If same clue, sort by timestamp (ascending = earlier wins)
+      const timeA = a.prev_clue_solved_timestamp ? Date.parse(a.prev_clue_solved_timestamp) : Infinity;
+      const timeB = b.prev_clue_solved_timestamp ? Date.parse(b.prev_clue_solved_timestamp) : Infinity;
+      console.log(a.prev_clue_solved_timestamp, b.prev_clue_solved_timestamp);
+      console.log(timeA, timeB);
+      console.log(timeA - timeB);
+      return timeA - timeB;
+    });
 
   return (
     <div className="h-full bg-[var(--tr-bg-primary)] overflow-hidden border-l border-cyan-500/10">
