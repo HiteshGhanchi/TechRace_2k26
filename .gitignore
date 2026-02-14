@@ -10,6 +10,7 @@ Thumbs.db
 # 1. The Secrets (Crucial)
 techrace_backend/.env
 techrace_backend/.env.*
+techrace_monitoring_dashboard/.env*
 !techrace_backend/.env.example  # Keep the example file so you know what keys are needed
 
 # 2. Dependencies & Logs

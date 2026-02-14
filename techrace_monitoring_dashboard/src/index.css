@@ -1,0 +1,257 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* === TECHRACE THEME TOKENS === */
+
+:root {
+  --tr-accent-soft: #1E90FF;
+	--tr-bg-primary: #0A1425;
+  --tr-bg-secondary: #0F1C2E;
+  --tr-card-bg: #0F1A2B;
+  --tr-accent: #00E0FF;
+  --tr-text-primary: #EAF4FF;
+  --tr-text-secondary: #7F9BB8;
+  --tr-success: #00FFB2;
+
+}
+
+body {
+  margin: 0;
+  background: linear-gradient(to bottom, var(--tr-bg-primary), var(--tr-bg-secondary));
+  /* color: var(--tr-text-primary); */
+  color: #E6F1FF;
+  font-family: 'Inter', sans-serif;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  background-color: #0B1220;
+}
+
+.numeric {
+  font-variant-numeric: tabular-nums;
+}
+
+.pin-wrapper.focused img {
+  transform: scale(1.15);
+  filter: brightness(0) saturate(100%) invert(1)
+          drop-shadow(0 0 8px rgba(0, 224, 255, 0.9));
+  transition: all 0.2s ease;
+}
+
+/* TECHRACE TITLE STYLE */
+h1 {
+  font-family: 'Orbitron', sans-serif;
+  font-style: italic;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  transform: skewX(-4deg);
+
+  background: linear-gradient(
+    90deg,
+    #00E0FF,
+    #8A2BE2,
+    #00E0FF
+  );
+
+  background-size: 200% auto;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+
+  animation: techrace-gradient 4s linear infinite;
+
+  text-shadow:
+    0 0 8px rgba(0, 224, 255, 0.6),
+    0 0 18px rgba(138, 43, 226, 0.4);
+}
+
+/* Moving gradient animation */
+@keyframes techrace-gradient {
+  0% {
+    background-position: 0% center;
+  }
+  100% {
+    background-position: -200% center;
+  }
+}
+
+h2 {
+  font-family: 'Orbitron', sans-serif;
+  font-style: italic;
+  font-weight: 500;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+
+  background: linear-gradient(
+    90deg,
+    rgba(0, 224, 255, 0.6),
+    rgba(0, 224, 255, 1),
+    rgba(0, 224, 255, 0.6)
+  );
+
+  background-size: 200% auto;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+
+  animation: subtitle-shimmer 6s linear infinite;
+
+  text-shadow:
+    0 0 6px rgba(0, 224, 255, 0.4);
+}
+
+@keyframes subtitle-shimmer {
+  0% {
+    background-position: 0% center;
+  }
+  100% {
+    background-position: 200% center;
+  }
+}
+
+/* TECHRACE LOGIN CARD BORDER */
+.login-card {
+  position: relative;
+  background: #0F1A2B;
+  border-radius: 24px;
+  padding: 2.5rem;
+  overflow: hidden;
+  z-index: 0;
+}
+
+/* Moving Diagonal Border Effect */
+.login-card {
+  position: relative;
+  border-radius: 24px;
+  padding: 2.5rem;
+  background: #0F1A2B;
+
+  /* Transparent border to allow animated layer */
+  border: 2px solid transparent;
+
+  /* This makes border area separate from background */
+  background-clip: padding-box;
+}
+
+/* Animated border layer */
+.login-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 24px;
+  padding: 2px; /* border thickness */
+
+  background: linear-gradient(
+    135deg,
+    transparent 20%,
+    rgba(0, 224, 255, 0.8),
+    rgba(138, 43, 226, 0.8),
+    transparent 80%
+  );
+
+  background-size: 200% 200%;
+  animation: diagonal-border 12s ease-in-out infinite;
+
+  /* Mask to show only border */
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+          mask-composite: exclude;
+
+  pointer-events: none;
+}
+
+@keyframes diagonal-border {
+  0% {
+    background-position: 0% 0%;
+  }
+  50% {
+    background-position: 100% 100%;
+  }
+  100% {
+    background-position: 0% 0%;
+  }
+}
+
+/* TECHRACE LOADING BAR */
+
+.techrace-loader {
+  width: 80%;
+  height: 14px;
+  border: 2px solid rgba(0, 224, 255, 0.6);
+  position: relative;
+  overflow: hidden;
+
+  /* edgy skew */
+  transform: skewX(-20deg);
+  background: rgba(0, 224, 255, 0.05);
+}
+
+/* animated inner fill */
+.techrace-loader-fill {
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    #00E0FF,
+    #8A2BE2
+  );
+
+  box-shadow:
+    0 0 12px rgba(0, 224, 255, 0.8);
+
+  transition: width 0.15s linear;
+}
+
+/* Optional moving light streak inside fill */
+.techrace-loader-fill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255,255,255,0.4),
+    transparent
+  );
+  animation: loader-scan 2s linear infinite;
+}
+
+@keyframes loader-scan {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.moving-gradient-png {
+  width: 300px;
+  height: 75px;
+  /* height: 177px; */
+  
+  /* 1. The Gradient Background */
+  /* We make the background wider than the container (200%) so it has room to slide */
+  background: linear-gradient(60deg,rgb(239, 12, 12) 0%, rgb(22, 144, 238) 71%);
+  background-size: 200% 200%;
+  
+  /* 2. The Mask */
+  /* This acts like a stencil using your white PNG */
+  -webkit-mask-image: url('./assets/logo.png');
+  mask-image: url('./assets/logo.png');
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+
+  /* 3. The Animation */
+  animation: gradientMove 12s linear infinite;
+}
+
+@keyframes gradientMove {
+  0% { background-position: 0% 0%; }
+  50% { background-position: 100% 100%; }
+  100% { background-position: 0% 0%; }
+}

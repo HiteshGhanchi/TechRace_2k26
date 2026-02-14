@@ -71,6 +71,61 @@ export const adminLogin = async (req: Request, res: Response) => {
   }
 };
 
+export const adminDashboardLogin = async (req: Request, res: Response) => {
+  try {
+    console.log("Admin Login Attempt:", req.body);
+    const { cid, password } = req.body;
+
+    // 1. Validate Input
+    if (cid === undefined || !password) {
+      return res.status(400).json({ status: "0", message: "Missing CID or Password" });
+    }
+
+    // 2. Fetch Credentials
+    const credsRef = db.collection('admin_access').doc('monitoring_creds');
+    const doc = await credsRef.get();
+
+    if (!doc.exists) {
+      // Create default if missing (Prevents crash if you forgot to make the DB entry)
+      await credsRef.set({ "admin": "admin123" });
+      return res.status(500).json({ status: "0", message: "System Config Missing (Created Default)" });
+    }
+
+    const data = doc.data();
+    
+    // SAFETY FIX: Convert cid to string to match Firestore keys
+    const cidStr = String(cid); 
+    const storedPassword = data ? data[cidStr] : null;
+
+    if (!storedPassword) {
+      return res.status(401).json({ status: "0", message: "Invalid ID" });
+    }
+
+    if (storedPassword !== password) {
+      return res.status(401).json({ status: "0", message: "Invalid Password" });
+    }
+
+    const role = "admin_dashboard";
+    
+    const token = jwt.sign(
+      { vid: cidStr, role: role }, 
+      process.env.JWT_SECRET || 'secret', 
+      { expiresIn: '12h' }
+    );
+
+    res.json({
+      status: "1",
+      message: "Access Granted",
+      token: token,
+      role: role
+    });
+
+  } catch (error) {
+    console.error("Admin Login Error:", error);
+    res.status(500).json({ status: "0", message: "Server Error" });
+  }
+}
+
 /**
   API: POST /api/admin/check-in
   DESK ADMIN SCANS QR OR TYPES TID
