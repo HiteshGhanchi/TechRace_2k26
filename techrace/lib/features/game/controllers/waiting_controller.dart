@@ -1,8 +1,7 @@
 import 'package:get/get.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http; 
-import 'dart:convert'; 
+import 'dart:async'; // Required for StreamSubscription
 import 'package:circular_countdown_timer/circular_countdown_timer.dart'; 
 import 'package:geolocator/geolocator.dart';
 import '../../../core/services/storage_service.dart';
@@ -19,86 +18,94 @@ class WaitingController extends GetxController {
   var statusTitle = "VERIFICATION PENDING".obs;
   var statusMessage = "PLEASE HEAD TO THE REGISTRATION DESK\nAND SCAN THIS QR CODE.".obs;
   
-  // Helper checks
-  bool get isBanned => currentState.value == "Banned";
-  bool get isGameOver => currentState.value == "GameOver";
-
   // Timer Controller
   final CountDownController timerController = CountDownController();
   var isTimerFinished = false.obs;
   
-  // ✅ FIX 1: Make duration an Observable (RxInt) so the UI listens to it
+  // Timer State
   var duration = 0.obs; 
-  var targetTimeIso = "".obs;
-  var hasStarted = false.obs;
-
+  
+  // Database References
   late DatabaseReference _teamStateRef;
+  StreamSubscription? _timerSubscription; // To listen to time changes
 
   @override
   void onInit() {
     super.onInit();
-    // We do NOT fetch timer here. We wait for state to change to 'WaitingForGameStart'
     _startListeningToState();
   }
 
-  Future<void> _fetchExactTimer() async {
-    try {
-      String baseUrl = StorageService.to.getBaseUrl();
-      String? token = StorageService.to.getToken();
+  @override
+  void onClose() {
+    _timerSubscription?.cancel(); // Clean up listener
+    super.onClose();
+  }
 
-      if (baseUrl.isEmpty || token == null) return;
+  // --- NEW: Listen to Realtime DB for Time Changes ---
+  void _listenToTimerChanges() {
+    // Cancel existing listener if any to avoid duplicates
+    _timerSubscription?.cancel();
 
-      print("⏳ Fetching Game Timer...");
+    print("⏳ Listening for Game Start Time updates...");
+    
+    DatabaseReference timeRef = FirebaseDatabase.instance.ref("start_datetime");
 
-      // ✅ FIX 2: Removed extra '/api' because your baseUrl already has it
-      // Old: '$baseUrl/api/game/sync-time' -> Wrong (.../api/api/game/...)
-      // New: '$baseUrl/game/sync-time'     -> Correct (.../api/game/...)
-      var response = await http.get(
-        Uri.parse('$baseUrl/game/sync-time'),
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": "Bearer $token"
-        },
-      );
+    _timerSubscription = timeRef.onValue.listen((event) {
+      if (!event.snapshot.exists) return;
 
-      var body = jsonDecode(response.body);
+      String timeStr = event.snapshot.value.toString();
+      print("🔄 Timer Update Received: $timeStr");
 
-      if (response.statusCode == 200 && body['status'] == "1") {
-        targetTimeIso.value = body['data']['target_time_iso'] ?? "";
-        DateTime now = DateTime.now();
-        int secondsLeft = 0;
+      // 1. Calculate Remaining Seconds
+      int secondsLeft = _calculateSecondsLeft(timeStr);
+      
+      // 2. Update Observable
+      duration.value = secondsLeft;
+
+      // 3. RESTART UI TIMER
+      // If seconds > 0, we restart the visual timer
+      if (secondsLeft > 0) {
+        isTimerFinished.value = false;
         try {
-          final target = DateTime.parse(targetTimeIso.value);
-          secondsLeft = target.isAfter(now) ? target.difference(now).inSeconds : 0;
+          // Restart allows the UI to jump to the new time immediately
+          timerController.restart(duration: secondsLeft);
         } catch (e) {
-          secondsLeft = int.tryParse(body['data']['remaining_seconds'].toString()) ?? 0;
+          print("UI Timer not ready yet: $e");
         }
-        print("✅ Timer Received: $secondsLeft seconds");
-
-        duration.value = secondsLeft;
-        if (secondsLeft <= 0) {
-          _handleTimerComplete(); 
-        } else if (!hasStarted.value) {
-          Future.delayed(Duration(milliseconds: 500), () {
-            try {
-              timerController.start();
-              hasStarted.value = true;
-            } catch (e) {
-              print("⚠️ Timer start failed: $e");
-            }
-          });
-        }
+      } else {
+        isTimerFinished.value = true;
       }
+    });
+  }
+
+  int _calculateSecondsLeft(String isoTime) {
+    try {
+      // Handle potential timezone formats
+      if (!isoTime.endsWith('Z') && !isoTime.contains('+')) {
+         // Assume IST if no timezone provided, or append Z
+         // But best to parse as is if format is standard
+      }
+      
+      DateTime target = DateTime.parse(isoTime);
+      DateTime now = DateTime.now(); // Local time on phone
+      
+      // Note: If you want strict server time syncing, you'd need the offset
+      // But for a countdown, phone time is usually sufficient unless user time is wrong.
+      // To be safer, we assume target is UTC ('Z') and use now.toUtc()
+      
+      if (isoTime.endsWith('Z')) {
+        now = DateTime.now().toUtc();
+      }
+
+      int diff = target.difference(now).inSeconds;
+      return diff > 0 ? diff : 0;
     } catch (e) {
-      print("❌ Time Sync Failed: $e");
+      print("❌ Error parsing time: $e");
+      return 0;
     }
   }
 
   void onTimerComplete() {
-    isTimerFinished.value = true;
-  }
-
-  void _handleTimerComplete() {
     isTimerFinished.value = true;
   }
 
@@ -115,8 +122,12 @@ class WaitingController extends GetxController {
       if (!event.snapshot.exists) return;
 
       String state = event.snapshot.value.toString();
-      currentState.value = state;
-      _handleStateChange(state);
+      
+      // Avoid refreshing if state hasn't actually changed
+      if (currentState.value != state) {
+        currentState.value = state;
+        _handleStateChange(state);
+      }
     });
   }
 
@@ -129,8 +140,9 @@ class WaitingController extends GetxController {
       case "WaitingForGameStart":
         statusTitle.value = "GAME STARTING SOON";
         statusMessage.value = "GET READY! THE RACE IS ABOUT TO BEGIN.";
-        // Fetch timer ONLY when we enter this screen
-        _fetchExactTimer(); 
+        
+        // START LISTENING TO TIME NOW
+        _listenToTimerChanges();
         break;
 
       case "Banned":
@@ -159,32 +171,18 @@ class WaitingController extends GetxController {
       if (pos != null) { lat = pos.latitude; lng = pos.longitude; }
     } catch (e) {
       Get.back();
-      print("⚠️ GPS Failed: $e");
       return; 
     }
 
     final tid = StorageService.to.getTeamId();
-    final token = StorageService.to.getToken();
-    if (token == null) {
-      Get.back();
-      Get.snackbar("Session Missing", "Please login again", backgroundColor: Colors.red, colorText: Colors.white);
-      StorageService.to.clearSession();
-      Get.offAll(() => LoginView());
-      return;
-    }
-
     try {
       final status = await AuthService.logout(tid: tid, lat: lat, lng: lng);
       Get.back();
-      if (status == 200) {
-        StorageService.to.clearSession();
-        Get.offAll(() => LoginView());
-      } else if (status == 401) {
-        Get.snackbar("Session Expired", "Please login again", backgroundColor: Colors.orange, colorText: Colors.white);
+      if (status == 200 || status == 401) {
         StorageService.to.clearSession();
         Get.offAll(() => LoginView());
       } else {
-        Get.snackbar("Logout Failed", "Please try again", backgroundColor: Colors.red, colorText: Colors.white);
+        Get.snackbar("Logout Failed", "Try again", backgroundColor: Colors.red, colorText: Colors.white);
       }
     } catch (e) {
       Get.back();
