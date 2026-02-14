@@ -89,14 +89,19 @@ class LeaderboardView extends StatelessWidget {
                   separatorBuilder: (_, _) => SizedBox(height: 10.h),
                   itemBuilder: (context, index) {
                     var team = controller.leaderboardData[index];
-                    bool isMe = team['id'] == "me"; 
+                    bool isMe = team['id'] == controller.tid; 
 
                     return _buildRankTile(
                       rank: index + 1,
                       name: team['name'] ?? "Unknown",
-                      score: team['score']?.toString() ?? "0",
+                      score: team['clues']?.toString() ?? "1",
                       isMe: isMe,
-                    ).animate().fadeIn(delay: (50 * index).ms).slideX(begin: 0.1);
+                      // --- PASS NEW STATUS FLAGS ---
+                      isFrozen: team['isFrozen'] ?? false,
+                      isMeterOff: team['isMeterOff'] ?? false,
+                      isImmune: team['isImmune'] ?? false,
+                      isInvisible: team['isInvisible'] ?? false,
+                    ).animate().fadeIn(delay: (30 * index).ms).slideX(begin: 0.1);
                   },
                 )),
               ),
@@ -109,20 +114,28 @@ class LeaderboardView extends StatelessWidget {
 
   TextStyle _headerStyle() => GoogleFonts.rajdhani(color: Colors.white54, fontWeight: FontWeight.bold, fontSize: 14.sp);
 
-  Widget _buildRankTile({required int rank, required String name, required String score, required bool isMe}) {
+  Widget _buildRankTile({
+    required int rank, 
+    required String name, 
+    required String score, 
+    required bool isMe,
+    // NEW PARAMS
+    required bool isFrozen,
+    required bool isMeterOff,
+    required bool isImmune,
+    required bool isInvisible,
+  }) {
     Color rankColor = Colors.white;
     if (rank == 1) { rankColor = Color(0xFFFFD700); } // Gold
     else if (rank == 2) { rankColor = Color(0xFFC0C0C0); } // Silver
     else if (rank == 3) { rankColor = Color(0xFFCD7F32); } // Bronze
 
     return Container(
-      padding: EdgeInsets.symmetric(vertical: 15.h, horizontal: 15.w),
+      padding: EdgeInsets.symmetric(vertical: 12.h, horizontal: 15.w),
       decoration: BoxDecoration(
-        // CHANGED TO BLUE THEME
         color: isMe ? brandBlue.withValues(alpha: 0.15) : Colors.black45, 
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          // CHANGED TO BLUE THEME
           color: isMe ? brandBlue : Colors.white10,
           width: isMe ? 1.5 : 1
         ),
@@ -131,7 +144,7 @@ class LeaderboardView extends StatelessWidget {
         children: [
           // Rank Number
           SizedBox(
-            width: 40.w,
+            width: 35.w,
             child: Text(
               "$rank",
               style: GoogleFonts.orbitron(
@@ -142,16 +155,36 @@ class LeaderboardView extends StatelessWidget {
             ),
           ),
           
-          // Team Name
+          // Team Name & Status Icons
           Expanded(
-            child: Text(
-              name,
-              style: GoogleFonts.rajdhani(
-                color: Colors.white,
-                fontSize: 18.sp,
-                fontWeight: isMe ? FontWeight.bold : FontWeight.normal,
-              ),
-              overflow: TextOverflow.ellipsis,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  name,
+                  style: GoogleFonts.rajdhani(
+                    color: Colors.white,
+                    fontSize: 18.sp,
+                    fontWeight: isMe ? FontWeight.bold : FontWeight.normal,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+                
+                // --- STATUS ICONS ROW ---
+                if (isFrozen || isMeterOff || isImmune || isInvisible)
+                  Padding(
+                    padding: EdgeInsets.only(top: 4.h),
+                    child: Row(
+                      children: [
+                        if (isFrozen) _statusIcon(Icons.ac_unit, Colors.cyanAccent),
+                        if (isMeterOff) _statusIcon(Icons.location_disabled, Colors.redAccent),
+                        if (isInvisible) _statusIcon(Icons.visibility_off, Colors.purpleAccent), // Visible only to self
+                        if (isImmune) _statusIcon(Icons.shield, Colors.greenAccent),
+                      ],
+                    ),
+                  )
+              ],
             ),
           ),
 
@@ -164,12 +197,18 @@ class LeaderboardView extends StatelessWidget {
             ),
             child: Text(
               score,
-              // CHANGED TO BLUE THEME
               style: GoogleFonts.orbitron(color: brandBlue, fontSize: 14.sp),
             ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _statusIcon(IconData icon, Color color) {
+    return Padding(
+      padding: EdgeInsets.only(right: 6.w),
+      child: Icon(icon, color: color, size: 14.sp),
     );
   }
 }

@@ -48,6 +48,12 @@ class HomeController extends GetxController {
   var isImmune = false.obs;    
   var immunityDuration = 0.obs;
 
+  var hasFreezeCard = false.obs;
+  var hasMeterJamCard = false.obs;
+  var hasInvisibilityCard = false.obs;
+  var hasSkipCard = false.obs;
+  var hasImmunityCard = false.obs;
+
   var notificationText = "".obs;
 
   // --- HINTS ---
@@ -198,6 +204,13 @@ class HomeController extends GetxController {
 
       points.value = int.tryParse(data['balance'].toString()) ?? 0;
   
+      // Inventory flags
+      hasFreezeCard.value = data['has_freeze_card'] == true;
+      hasMeterJamCard.value = data['has_meter_jam_card'] == true;
+      hasInvisibilityCard.value = data['has_invisibility_card'] == true;
+      hasSkipCard.value = data['has_skip_card'] == true;
+      hasImmunityCard.value = data['has_immunity_card'] == true;
+  
       prevClueSolvedTime.value = data['prev_clue_solved_timestamp'] ?? "";
       DateTime now = DateTime.now();
 
@@ -346,40 +359,76 @@ class HomeController extends GetxController {
   }
 
   // 3. LEADERBOARD LISTENER 
-  void _startLeaderboardListener() {
+ void _startLeaderboardListener() {
     _leaderboardSub = _allTeamsRef.onValue.listen((event) {
       if (!event.snapshot.exists) return;
 
       final data = event.snapshot.value as Map<dynamic, dynamic>;
       List<Map<String, dynamic>> tempList = [];
+      DateTime now = DateTime.now();
 
       data.forEach((key, value) {
+        bool isMe = key == tid;
+
+        // --- 1. PARSE STATUS (Using Timestamps) ---
+        
+        // Invisibility
+        bool isInv = value['is_invisible'] == true;
+        String invUntil = value['invisible_until'] ?? "";
+        bool isActiveInv = isInv && invUntil.isNotEmpty && DateTime.parse(invUntil).isAfter(now);
+
+        // FILTER: If invisible & NOT me, hide from list
+        if (isActiveInv && !isMe) {
+          return; 
+        }
+
+        // Frozen
+        bool isFrz = value['is_frozen'] == true;
+        String frzUntil = value['frozen_until'] ?? "";
+        bool isActiveFrz = isFrz && frzUntil.isNotEmpty && DateTime.parse(frzUntil).isAfter(now);
+
+        // Meter Jam
+        bool isMeterDown = value['is_meter_active'] == false; 
+        String meterUntil = value['meter_jammed_until'] ?? "";
+        bool isActiveMeter = isMeterDown && meterUntil.isNotEmpty && DateTime.parse(meterUntil).isAfter(now);
+
+        // Immunity
+        bool isImm = value['is_immune'] == true;
+        String immUntil = value['immune_until'] ?? "";
+        bool isActiveImm = isImm && immUntil.isNotEmpty && DateTime.parse(immUntil).isAfter(now);
+
+        // --- 2. ADD TO LIST ---
         tempList.add({
           "id": key,
           "name": value['name'] ?? "Unknown",
           "score": value['balance'] ?? 0, 
           "clues": int.tryParse(value['current_clue_no'].toString()) ?? 0,
-          "timestamp": value['prev_clue_solved_timestamp'] ?? "" 
+          "timestamp": value['prev_clue_solved_at'] ?? "", // Note: Use correct backend key
+          
+          // Pass Status Flags
+          "isFrozen": isActiveFrz,
+          "isMeterOff": isActiveMeter,
+          "isImmune": isActiveImm,
+          "isInvisible": isActiveInv, 
         });
       });
 
-      // --- RACE RANKING LOGIC ---
+      // --- 3. RACE RANKING LOGIC ---
       tempList.sort((a, b) {
-        // 1. Clue No
         int clueA = a['clues'];
         int clueB = b['clues'];
         if (clueA != clueB) return clueB.compareTo(clueA); 
 
-        // 2. Time Reached
         String timeA = a['timestamp'].toString();
         String timeB = b['timestamp'].toString();
-        if (timeA.isNotEmpty && timeB.isNotEmpty) {
-           int timeCompare = timeA.compareTo(timeB);
-           if (timeCompare != 0) return timeCompare;
-        } else if (timeA.isNotEmpty) return -1;
-        else if (timeB.isNotEmpty) return 1;
+        
+        if (timeA.isEmpty && timeB.isEmpty) return 0;
+        if (timeA.isEmpty) return 1; 
+        if (timeB.isEmpty) return -1; 
 
-        // 3. Balance
+        int timeCompare = timeA.compareTo(timeB);
+        if (timeCompare != 0) return timeCompare;
+
         return (b['score'] as int).compareTo(a['score']);
       });
       
@@ -392,7 +441,6 @@ class HomeController extends GetxController {
       }
     });
   }
-
   // 4. API CALLS 
 
   Future<void> fetchActiveClue() async {
@@ -690,9 +738,63 @@ class HomeController extends GetxController {
      notificationText.value = "";
   }
   
-  void reverseFreeze() {
-     Get.snackbar("System Jammed", "You need a Repair Kit or 'Reverse Card' to fix this!", 
-       backgroundColor: Colors.red, colorText: Colors.white);
+  Future<void> reverseFreeze() async {
+    // 1. Show Loading Indicator
+    Get.dialog(
+      Center(child: CircularProgressIndicator(color: Colors.cyanAccent)),
+      barrierDismissible: false
+    );
+
+    try {
+      String baseUrl = StorageService.to.getBaseUrl();
+      String? token = StorageService.to.getToken();
+
+      // 2. Call the API
+      // We don't need 'target_tid' because the backend already knows who froze us (frozen_by)
+      final response = await http.post(
+        Uri.parse('$baseUrl/game/use-powerup'),
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer $token"
+        },
+        body: jsonEncode({
+          "power_id": "reverseFreezeTeam" 
+        }),
+      );
+
+      Get.back(); // Close Loading Dialog
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        if (data['status'] == "1") {
+          // Success!
+          Get.snackbar(
+            "REVERSED!", 
+            "Uno Reverse Card Played! You are free & Enemy is frozen.",
+            backgroundColor: Colors.green,
+            colorText: Colors.white,
+            duration: Duration(seconds: 4),
+            snackPosition: SnackPosition.TOP
+          );
+          // The UI will auto-update because _startUserDataListener will see 'is_frozen' become false
+        } else {
+          // Logic Error (e.g., Too late, Insufficient Funds)
+          Get.snackbar(
+            "FAILED", 
+            data['message'] ?? "Could not reverse.",
+            backgroundColor: Colors.red,
+            colorText: Colors.white,
+            snackPosition: SnackPosition.TOP
+          );
+        }
+      } else {
+        Get.snackbar("Error", "Server Error: ${response.statusCode}", backgroundColor: Colors.red, colorText: Colors.white);
+      }
+    } catch (e) {
+      Get.back(); // Close Dialog on Error
+      Get.snackbar("Network Error", "Check your connection", backgroundColor: Colors.red, colorText: Colors.white);
+      print("Reverse Freeze Error: $e");
+    }
   }
 
   void showLeaderboard() => Get.to(() => LeaderboardView(), transition: Transition.downToUp);
@@ -740,10 +842,26 @@ class HomeController extends GetxController {
     if (!await launchUrl(uri)) Get.snackbar("Error", "Could not open link");
   }
 
+  bool _hasCardFor(String powerId) {
+    switch (powerId) {
+      case 'freezeTeam':
+        return hasFreezeCard.value;
+      case 'meterOff':
+        return hasMeterJamCard.value;
+      case 'invisible':
+        return hasInvisibilityCard.value;
+      case 'guessLocation':
+        return hasSkipCard.value;
+      default:
+        return false;
+    }
+  }
+
   // POWER UP LOGIC
   void selectPowerUp(Map<String, dynamic> power) {
-    if (points.value < power['cost']) {
-      Get.snackbar("Insufficient Funds", "Need ${power['cost']} PTS", 
+    final bool hasCard = _hasCardFor(power['id']);
+    if (points.value < power['cost'] && !hasCard) {
+      Get.snackbar("Insufficient Resources", "Need ${power['cost']} PTS or the corresponding card", 
         backgroundColor: Colors.red, colorText: Colors.white);
       return;
     }
@@ -752,11 +870,12 @@ class HomeController extends GetxController {
       // Navigate to Target Selection
       Get.to(() => TeamSelectionView(power: power), transition: Transition.rightToLeft);
     } else {
+      final String costText = hasCard ? "Free (Card)" : "${power['cost']} PTS";
       // Self-Cast (Instant)
       Get.defaultDialog(
         title: "ACTIVATE ${power['name']}?",
         titleStyle: TextStyle(fontFamily: 'Orbitron', fontWeight: FontWeight.bold),
-        content: Text("Cost: ${power['cost']} PTS", style: TextStyle(fontFamily: 'Rajdhani')),
+        content: Text("Cost: $costText", style: TextStyle(fontFamily: 'Rajdhani')),
         textConfirm: "ACTIVATE",
         textCancel: "CANCEL",
         confirmTextColor: Colors.white,

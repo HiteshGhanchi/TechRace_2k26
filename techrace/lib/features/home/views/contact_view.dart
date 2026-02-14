@@ -10,11 +10,10 @@ class ContactView extends StatelessWidget {
 
   // Contact List Data
   final List<Map<String, String>> contacts = [
-    {"name": "EVENT HEAD", "number": "+91 98765 43210", "role": "General Command"},
-    {"name": "TECH SUPPORT", "number": "+91 91234 56789", "role": "App Issues"},
+    {"name": "EVENT HEAD", "number": "+91 99879 33267", "role": "General Command"},
+    {"name": "TECH SUPPORT", "number": "+91 75062 72085", "role": "App Issues"},
+    {"name": "TECH SUPPORT", "number": "+91 99707 17180", "role": "App Issues"},
     {"name": "LOGISTICS", "number": "+91 99887 76655", "role": "Transport & Food"},
-    {"name": "SECURITY", "number": "+91 90000 00000", "role": "Emergency Only"},
-    {"name": "MEDICAL", "number": "+91 88888 88888", "role": "First Aid"},
   ];
 
   @override

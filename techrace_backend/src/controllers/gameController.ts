@@ -125,7 +125,9 @@ export const getMeterReading = async (req: Request, res: Response) => {
     const teamRef = rtdb.ref(`teams/${tid}`);
     const teamSnap = await teamRef.once('value');
     if (!teamSnap.exists()) return res.status(404).json({ status: "0", message: "Team not found" });
-    const teamData = teamSnap.val();
+    let teamData = teamSnap.val();
+
+    teamData = await cleanUpTeamState(teamRef, teamData);
 
     // Optimize DB Writes (Only if moved > 10m)
     const lastLat = teamData.last_lat || 0;
@@ -243,6 +245,14 @@ export const usePowerUp = async (req: Request, res: Response) => {
     const myData = mySnap.val();
     const balance = myData.balance || 0;
 
+    const teamRef = rtdb.ref(`teams/${target_tid}`);
+    const teamSnap = await teamRef.once('value');
+    if (!teamSnap.exists()) return res.status(404).json({ status: "0", message: "Enemy Team not found" })
+    let teamData = teamSnap.val();
+    teamData = await cleanUpTeamState(teamRef, teamData);
+
+    
+
     // Global Freeze Check
     if (myData.is_frozen && power_id !== 'reverseFreezeTeam') {
         if (new Date(myData.frozen_until) > new Date()) {
@@ -357,4 +367,56 @@ export const getCluesWithPassword = async (req: Request, res: Response) => {
       message: "Server error",
     });
   }
+};
+
+const cleanUpTeamState = async (teamRef: any, data: any) => {
+    const now = new Date();
+    const updates: any = {};
+    let hasUpdates = false;
+
+    // 1. Clean Freeze
+    if (data.is_frozen && data.frozen_until) {
+        if (now > new Date(data.frozen_until)) {
+            updates['is_frozen'] = false;
+            updates['frozen_until'] = null; // or keep for history, up to you
+            updates['frozen_by'] = null;
+            hasUpdates = true;
+        }
+    }
+
+    // 2. Clean Meter Jam (Note: logic is flipped, active = true is normal)
+    if (data.is_meter_active === false && data.meter_jammed_until) {
+        if (now > new Date(data.meter_jammed_until)) {
+            updates['is_meter_active'] = true; // Restore meter
+            updates['meter_jammed_until'] = null;
+            hasUpdates = true;
+        }
+    }
+
+    // 3. Clean Invisibility
+    if (data.is_invisible && data.invisible_until) {
+        if (now > new Date(data.invisible_until)) {
+            updates['is_invisible'] = false;
+            updates['invisible_until'] = null;
+            hasUpdates = true;
+        }
+    }
+
+    // 4. Clean Immunity
+    if (data.is_immune && data.immune_until) {
+        if (now > new Date(data.immune_until)) {
+            updates['is_immune'] = false;
+            updates['immune_until'] = null;
+            hasUpdates = true;
+        }
+    }
+
+    // Apply updates if needed
+    if (hasUpdates) {
+        await teamRef.update(updates);
+        // Return the "Clean" data so the rest of the function uses fresh info
+        return { ...data, ...updates }; 
+    }
+
+    return data; // No changes needed
 };
