@@ -73,9 +73,30 @@ const addTeamRT = async (tid: string, data: any) => {
       route: 0,              
       
       // 4. Power-ups & Status Effects
+      is_frozen: false,
+      frozen_until: "",      // Empty string or null means not active
+      frozen_by: "",
+      has_freeze_card: false,
+
+      // Meter Jam (Attack)
+      is_meter_off: false, 
+      meter_jammed_until: "",
+      meter_jammed_by: "",
+      has_meter_jam_card: false,
+
+      // Invisibility (Buff)
       is_invisible: false,
-      is_meter_off: false,
-      freezed_on: "",        
+      invisible_until: "",
+      has_invisibility_card: false,
+
+      // Immunity (Shield)
+      is_immune: false,
+      immune_until: "",
+      has_immunity_card: false,
+
+      // Skip (Buff)
+      has_skipped_clue: false,
+      has_skip_card: false,       
       
       // 5. Hints
       hint_1: "-999",        
