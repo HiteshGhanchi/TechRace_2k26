@@ -22,9 +22,6 @@ export default function LeaderboardSection({ teams, onFocus, followedTeamId, foc
       // If same clue, sort by timestamp (ascending = earlier wins)
       const timeA = a.prev_clue_solved_timestamp ? Date.parse(a.prev_clue_solved_timestamp) : Infinity;
       const timeB = b.prev_clue_solved_timestamp ? Date.parse(b.prev_clue_solved_timestamp) : Infinity;
-      console.log(a.prev_clue_solved_timestamp, b.prev_clue_solved_timestamp);
-      console.log(timeA, timeB);
-      console.log(timeA - timeB);
       return timeA - timeB;
     });
 

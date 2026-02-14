@@ -75,7 +75,7 @@ export default function MapSearch({ teams, onSearchFocus }: Props) {
                 transition
               "
             >
-              <span className="text-cyan-400 font-medium">
+              <span className="text-cyan-400 font-medium pr-2">
                 {team.name}
               </span>
 							<span className="text-gray-400 text-xs">

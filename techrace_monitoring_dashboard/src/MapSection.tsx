@@ -13,10 +13,26 @@ interface Props {
 }
 
 export default function MapSection(props: Props) {
-	const [useMapLibre, setUseMapLibre] = useState(true);
+	const [useMapLibre, setUseMapLibre] = useState(false);
+  const [cluesUnlocked, setCluesUnlocked] = useState(true);
+  const [clues, setClues] = useState<any[]>([]);
+
+  async function revealClues() {
+    // fetch clues from backend (server returns JSON array)
+    const res = await fetch("/api/clues");
+    const data = await res.json();
+    setClues(data);
+    setCluesUnlocked(true);
+  }
+
+  function hideClues() {
+    setClues([]);
+    setCluesUnlocked(false);
+  }
+
 
   const [camera, setCamera] = useState({
-    center: [72.8777, 19.0760] as [number, number],
+    center: [19.12642, 72.85900] as [number, number],
     zoom: 13,
     pitch: 0,
     bearing: 0,
@@ -30,11 +46,19 @@ export default function MapSection(props: Props) {
 					camera={camera}
 					setCamera={setCamera}
 					onError={() => setUseMapLibre(false)}
+          onRevealClues={revealClues}
+          onHideClues={hideClues}
+          clues={clues}
+          cluesUnlocked={cluesUnlocked}
 				/>
       ) : (
         <LeafletMap {...props} 
 					camera={camera}
 			    setCamera={setCamera}
+          onRevealClues={revealClues}
+          onHideClues={hideClues}
+          clues={clues}
+          cluesUnlocked={cluesUnlocked}
 				/>
       )}
 

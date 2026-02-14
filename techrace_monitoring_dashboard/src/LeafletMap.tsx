@@ -7,6 +7,7 @@ import MapSearch from "./MapSearch";
 import FocusedTeamPanel from "./FocusedTeamPanel";
 import MapStreamingIndicator from "./MapStreamingIndicator";
 import MapControls from "./MapControls";
+import SecureClueControl from "./SecureClueControl";
 
 interface Props {
   teams: Record<string, Team>;
@@ -22,6 +23,10 @@ interface Props {
     bearing: number;
   };
   setCamera: (c: any) => void;
+  clues: Record<string, any>;
+  cluesUnlocked: boolean;
+  onRevealClues: () => Promise<void>;
+  onHideClues: () => void;
 }
 
 const teamColors = [
@@ -152,14 +157,19 @@ export default function LeafletMap({
   onFollow,
   isLeaderboardOpen,
   camera,
-  setCamera
+  setCamera,
+  clues,
+  cluesUnlocked,
+  onHideClues
 }: Props) {
   const rankedTeams = Object.entries(teams)
     .map(([id, team]) => ({ id, ...team }))
     .sort((a, b) => b.score - a.score);
 
+    const mapRef = useRef<L.Map | null>(null);
     const topThree = rankedTeams.slice(0, 3).map(t => t.id);
     const markerRefs = useRef<Record<string, L.Marker>>({});
+    const clueMarkerRefs = useRef<Record<string, L.Marker>>({});
 
     useEffect(() => {
       if (!focusedTeamId) return;
@@ -174,9 +184,38 @@ export default function LeafletMap({
       };
     }, [focusedTeamId]);
 
+    useEffect(() => {
+      if (!mapRef.current) return;
+    
+      // Remove old
+      Object.values(clueMarkerRefs.current).forEach((m) => m.remove());
+      clueMarkerRefs.current = {};
+    
+      if (!cluesUnlocked) return;
+    
+      Object.entries(clues).forEach(([id, clue]) => {
+        if (!clue.location) return;
+    
+        const marker = L.marker(
+          [clue.location.lat, clue.location.long]
+        ).bindPopup(`
+          <strong>Clue ${clue.cid}</strong><br/>
+          ${clue.clue}
+        `);
+    
+        marker.addTo(mapRef.current!);
+        clueMarkerRefs.current[id] = marker;
+      });
+    
+    }, [cluesUnlocked, clues]);    
+
   return (
     <div className="h-full">
       <MapContainer
+        ref={(map) => {
+          mapRef.current = map ?? null;
+          (window as any)._leaflet_map_instance = map ?? null; // used by clues
+        }}
         center={camera.center}
         zoom={camera.zoom+1}
         zoomControl={false}
@@ -214,6 +253,11 @@ export default function LeafletMap({
 
         <MapControls teams={teams} />
         <MapStreamingIndicator />
+        <SecureClueControl
+          onHideClues={onHideClues}
+          map={mapRef.current}
+          mapRef={mapRef}
+        />
 
         {Object.entries(teams)
           .filter(([_, team]) => team.last_lat !== -999 && team.last_lng !== -999)
