@@ -240,17 +240,25 @@ h2 {
 .moving-gradient-png {
   width: 100%;
   height: 100%;
-  /* height: 177px; */
   
-  /* 1. The Gradient Background */
-  /* We make the background wider than the container (200%) so it has room to slide */
-  background: linear-gradient(60deg,rgb(239, 12, 12) 0%, rgb(22, 144, 238) 71%);
+  /* 1. Brighter gradient: cyan → purple → cyan with highlight */
+  background: linear-gradient(
+    60deg,
+    #00E0FF 0%,
+    #40E8FF 25%,
+    #B86EFF 50%,
+    #8A2BE2 75%,
+    #00E0FF 100%
+  );
   background-size: 200% 200%;
   
+  /* Soft glow so the logo pops */
+  filter: drop-shadow(0 0 12px rgba(0, 224, 255, 0.5))
+          drop-shadow(0 0 24px rgba(138, 43, 226, 0.35));
+  
   /* 2. The Mask */
-  /* This acts like a stencil using your white PNG */
-  -webkit-mask-image: url('./assets/logo.png');
-  mask-image: url('./assets/logo.png');
+  -webkit-mask-image: url('./assets/logo2.png');
+  mask-image: url('./assets/logo2.png');
   -webkit-mask-size: contain;
   mask-size: contain;
   -webkit-mask-repeat: no-repeat;

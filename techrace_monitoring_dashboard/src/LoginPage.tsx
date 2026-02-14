@@ -1,5 +1,5 @@
 import { useState } from "react";
-import logo from './assets/logo.png'
+import logo from './assets/logo2.png'
 import artboard from './assets/artboard.png'
 
 interface Props {
@@ -62,7 +62,9 @@ export default function LoginPage({ onLoginSuccess }: Props) {
           TECHRACE
           </h1>
           ) : (
-            <div className="mb-2 moving-gradient-png"/>
+            <div className="w-[300px] h-[75px]">
+              <div className="mb-2 moving-gradient-png"/>
+            </div>
           )
         }
 
