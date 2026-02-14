@@ -18,6 +18,16 @@ function App() {
     }
   }, []);
 
+  useEffect(() => {
+    const titles: Record<Stage, string> = {
+      checking: "TechRace Monitoring",
+      login: "Login - TechRace Monitoring",
+      loading: "Loading...",
+      dashboard: "Dashboard - TechRace Monitoring",
+    };
+    document.title = titles[stage];
+  }, [stage]);
+
   if (stage === "checking") return null;
 
   if (stage === "login")

@@ -17,7 +17,7 @@ export default function LoginPage({ onLoginSuccess }: Props) {
 		setError("");
 
 		try {
-			const response = await fetch("http://localhost:5000/api/admin/login/das", {
+			const response = await fetch(`${import.meta.env.VITE_BACKEND_URL as string}/api/admin/login/das`, {
 				method: "POST",
 				headers: {
 					"Content-Type": "application/json",
