@@ -47,6 +47,7 @@ class HomeController extends GetxController {
 
   var isImmune = false.obs;    
   var immunityDuration = 0.obs;
+  var isGameFinished = false.obs;
 
   var hasFreezeCard = false.obs;
   var hasMeterJamCard = false.obs;
@@ -403,9 +404,8 @@ class HomeController extends GetxController {
           "name": value['name'] ?? "Unknown",
           "score": value['balance'] ?? 0, 
           "clues": int.tryParse(value['current_clue_no'].toString()) ?? 0,
-          "timestamp": value['prev_clue_solved_at'] ?? "", // Note: Use correct backend key
-          
-          // Pass Status Flags
+          "timestamp": value['prev_clue_solved_at'] ?? "",
+          "state": value['state'] ?? "Unknown",
           "isFrozen": isActiveFrz,
           "isMeterOff": isActiveMeter,
           "isImmune": isActiveImm,
@@ -476,7 +476,8 @@ class HomeController extends GetxController {
         
         // ✅ CASE 2: VICTORY (GAME OVER)
         else if (body['status'] == "2") {
-           Get.offAll(() => VictoryView()); // Navigate to Victory Screen
+           isGameFinished.value = true;
+           Get.offAll(() => VictoryView());
         } 
         
         // CASE 3: ERROR / LOADING
@@ -859,6 +860,10 @@ class HomeController extends GetxController {
 
   // POWER UP LOGIC
   void selectPowerUp(Map<String, dynamic> power) {
+    if (isGameFinished.value) {
+      Get.snackbar("Game Finished", "You cannot use power-ups after finishing.", backgroundColor: Colors.red, colorText: Colors.white);
+      return;
+    }
     final bool hasCard = _hasCardFor(power['id']);
     if (points.value < power['cost'] && !hasCard) {
       Get.snackbar("Insufficient Resources", "Need ${power['cost']} PTS or the corresponding card", 
@@ -894,6 +899,10 @@ class HomeController extends GetxController {
       Get.back(); // Close Selection View
     }
 
+    if (targetTeam != null && (targetTeam['state']?.toString() ?? '') != 'Playing') {
+      Get.snackbar("Invalid Target", "You can only attack teams in Playing state", backgroundColor: Colors.red, colorText: Colors.white);
+      return;
+    }
     Get.snackbar("Processing...", "Contacting Satellite...", 
       showProgressIndicator: true, backgroundColor: Colors.black54, colorText: Colors.white);
 

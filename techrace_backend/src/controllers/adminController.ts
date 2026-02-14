@@ -351,16 +351,21 @@ export const validateTeam = async (req: Request, res: Response) => {
 
     const newBalance = (teamData.balance || 0) + pointsToAdd;
     const nextClueNo = currentClueNo + 1;
+    const lastClueSnap = await rtdb.ref('last_clue').once('value');
+    const lastClue = lastClueSnap.exists() ? Number(lastClueSnap.val()) : 12;
 
     // Update Team in Realtime DB
-    await teamRef.update({
+    const updates: any = {
         balance: newBalance,
         current_clue_no: nextClueNo,
         prev_clue_solved_timestamp: now.toISOString(),
-        // Reset Hints for next round
-        hint_1: "-999", 
+        hint_1: "-999",
         hint_2: "-999"
-    });
+    };
+    if (nextClueNo > lastClue) {
+        updates.state = "Finished";
+    }
+    await teamRef.update(updates);
 
     res.json({ 
         status: "1", 

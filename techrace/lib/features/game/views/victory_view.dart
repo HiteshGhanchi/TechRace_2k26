@@ -78,9 +78,9 @@ class VictoryView extends StatelessWidget {
                 SizedBox(height: 50),
 
                 ElevatedButton.icon(
-                  onPressed: () => controller.logout(),
-                  icon: Icon(Icons.logout, color: Colors.white),
-                  label: Text("LOGOUT", style: GoogleFonts.orbitron(color: Colors.white)),
+                  onPressed: () => controller.showLeaderboard(),
+                  icon: Icon(Icons.leaderboard, color: Colors.white),
+                  label: Text("LEADERBOARD", style: GoogleFonts.orbitron(color: Colors.white)),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.redAccent.withValues(alpha: 0.8),
                     padding: EdgeInsets.symmetric(horizontal: 30, vertical: 15),

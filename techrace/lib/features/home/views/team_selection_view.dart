@@ -20,12 +20,12 @@ class _TeamSelectionViewState extends State<TeamSelectionView> {
   @override
   void initState() {
     super.initState();
-    filteredTeams.value = controller.leaderboardData;
+    filteredTeams.value = controller.leaderboardData.where((t) => t['state'] == 'Playing').toList();
   }
 
   void filterTeams(String query) {
     if (query.isEmpty) {
-      filteredTeams.value = controller.leaderboardData;
+      filteredTeams.value = controller.leaderboardData.where((t) => t['state'] == 'Playing').toList();
     } else {
       filteredTeams.value = controller.leaderboardData.where((team) {
         return team['name'].toString().toLowerCase().contains(query.toLowerCase()) ||
@@ -115,18 +115,18 @@ class _TeamSelectionViewState extends State<TeamSelectionView> {
                   // --- UPDATED BUTTON LOGIC ---
                   trailing: Obx(() {
                     bool canAfford = controller.points.value >= powerCost;
+                    bool canAttack = (team['state']?.toString() ?? '') == 'Playing';
                     
                     return ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: canAfford ? powerColor : Colors.grey.withOpacity(0.3),
-                        foregroundColor: canAfford ? Colors.black : Colors.white38, // Text color
+                        backgroundColor: (canAfford && canAttack) ? powerColor : Colors.grey.withOpacity(0.3),
+                        foregroundColor: (canAfford && canAttack) ? Colors.black : Colors.white38,
                       ),
-                      // Disable button if cannot afford
-                      onPressed: canAfford 
+                      onPressed: (canAfford && canAttack) 
                           ? () => controller.executePowerUp(widget.power, team) 
                           : null,
                       child: Text(
-                        canAfford ? "ATTACK" : "NO FUNDS", 
+                        canAttack ? (canAfford ? "ATTACK" : "NO FUNDS") : "FINISHED",
                         style: GoogleFonts.orbitron(fontWeight: FontWeight.bold)
                       ),
                     );
