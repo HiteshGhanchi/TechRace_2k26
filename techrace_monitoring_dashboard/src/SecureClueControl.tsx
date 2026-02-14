@@ -13,11 +13,13 @@ interface Props {
   onHideClues: () => void;
   /** Leaflet map instance (when using LeafletMap) */
   map?: L.Map | null;
+  /** Leaflet map ref (when using LeafletMap) - preferred for scroll zoom control */
+  mapRef?: React.MutableRefObject<L.Map | null>;
   /** MapLibre map ref (when using MaplibreMap) */
   mapLibreRef?: React.MutableRefObject<maplibregl.Map | null>;
 }
 
-export default function SecureClueControl({ onHideClues, map, mapLibreRef }: Props) {
+export default function SecureClueControl({ onHideClues, map, mapRef, mapLibreRef }: Props) {
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -29,6 +31,23 @@ export default function SecureClueControl({ onHideClues, map, mapLibreRef }: Pro
 
   const clueMarkersRef = useRef<Record<string, L.Marker>>({});
   const clueMarkersMapLibreRef = useRef<Record<string, maplibregl.Marker>>({});
+
+  // Disable map scroll zoom when overlay is open (fixes Leaflet wheel capture)
+  useEffect(() => {
+    const leafletMap = mapRef?.current ?? map;
+    const mapLibre = mapLibreRef?.current;
+    if (selectedClueForDetails) {
+      leafletMap?.scrollWheelZoom?.disable?.();
+      mapLibre?.scrollZoom?.disable?.();
+    } else {
+      leafletMap?.scrollWheelZoom?.enable?.();
+      mapLibre?.scrollZoom?.enable?.();
+    }
+    return () => {
+      leafletMap?.scrollWheelZoom?.enable?.();
+      mapLibre?.scrollZoom?.enable?.();
+    };
+  }, [selectedClueForDetails, map, mapRef, mapLibreRef]);
 
   useEffect(() => {
     if (!isRevealed) {
@@ -83,7 +102,8 @@ export default function SecureClueControl({ onHideClues, map, mapLibreRef }: Pro
       return;
     }
 
-    if (!map) return;
+    const leafletMap = mapRef?.current ?? map;
+    if (!leafletMap) return;
 
     // Leaflet: remove old first
     Object.values(clueMarkersRef.current).forEach((m) => m.remove());
@@ -133,10 +153,10 @@ export default function SecureClueControl({ onHideClues, map, mapLibreRef }: Pro
         }
       });
 
-      marker.addTo(map);
+      marker.addTo(leafletMap);
       clueMarkersRef.current[clue.cid] = marker;
     });
-  }, [clues, isRevealed, map, mapLibreRef]);
+  }, [clues, isRevealed, map, mapRef, mapLibreRef]);
 
   async function handleVerify(e?: React.FormEvent) {
     if (e) e.preventDefault();
@@ -283,8 +303,9 @@ export default function SecureClueControl({ onHideClues, map, mapLibreRef }: Pro
                   duration: 800,
                 });
                 clueMarkersMapLibreRef.current[cid]?.togglePopup();
-              } else if (map) {
-                map.setView(
+              } else {
+                const leafletMap = mapRef?.current ?? map;
+                leafletMap?.setView(
                   [clue.location.lat, clue.location.long],
                   17,
                   { animate: true }

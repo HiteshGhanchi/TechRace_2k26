@@ -256,6 +256,7 @@ export default function LeafletMap({
         <SecureClueControl
           onHideClues={onHideClues}
           map={mapRef.current}
+          mapRef={mapRef}
         />
 
         {Object.entries(teams)

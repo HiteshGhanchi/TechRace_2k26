@@ -30,7 +30,7 @@ function HintContent({ content, type }: { content: string; type?: string }) {
       />
     );
   }
-  return <span className="text-gray-200">{content}</span>;
+  return <span className="text-gray-200 break-words">{content}</span>;
 }
 
 export default function ClueDetailsOverlay({ clue, onClose }: Props) {
@@ -42,6 +42,7 @@ export default function ClueDetailsOverlay({ clue, onClose }: Props) {
       <div
         className="pointer-events-auto w-full max-w-md mx-4 bg-[#0F1A2B] border border-cyan-500/30 rounded-xl shadow-[0_0_24px_rgba(0,224,255,0.15)] overflow-hidden"
         onClick={(e) => e.stopPropagation()}
+        onWheel={(e) => e.stopPropagation()}
       >
         <div className="px-4 py-3 border-b border-cyan-500/20 flex items-center justify-between">
           <h3 className="text-lg font-semibold text-cyan-300">
@@ -61,7 +62,7 @@ export default function ClueDetailsOverlay({ clue, onClose }: Props) {
             <label className="text-xs font-medium text-cyan-400/80 uppercase tracking-wider">
               Clue
             </label>
-            <div className="mt-1 text-sm">
+            <div className="mt-1 text-sm break-words min-w-0">
               {showClueAsImage ? (
                 <img
                   src={clue.clue}
@@ -69,7 +70,7 @@ export default function ClueDetailsOverlay({ clue, onClose }: Props) {
                   className="max-w-full max-h-40 rounded object-contain border border-gray-600"
                 />
               ) : (
-                <span className="text-gray-200">{clue.clue || "—"}</span>
+                <span className="text-gray-200 break-words">{clue.clue || "—"}</span>
               )}
             </div>
           </div>
@@ -78,7 +79,7 @@ export default function ClueDetailsOverlay({ clue, onClose }: Props) {
             <label className="text-xs font-medium text-cyan-400/80 uppercase tracking-wider">
               Hint 1 ({clue.hint1_type || "text"})
             </label>
-            <div className="mt-1 text-sm">
+            <div className="mt-1 text-sm break-words min-w-0">
               <HintContent content={clue.hint1 ?? ""} type={clue.hint1_type} />
             </div>
           </div>
@@ -87,7 +88,7 @@ export default function ClueDetailsOverlay({ clue, onClose }: Props) {
             <label className="text-xs font-medium text-cyan-400/80 uppercase tracking-wider">
               Hint 2 ({clue.hint2_type || "text"})
             </label>
-            <div className="mt-1 text-sm">
+            <div className="mt-1 text-sm break-words min-w-0">
               <HintContent content={clue.hint2 ?? ""} type={clue.hint2_type} />
             </div>
           </div>
@@ -120,6 +121,7 @@ export default function ClueDetailsOverlay({ clue, onClose }: Props) {
       <div
         className="absolute inset-0 bg-black/50 -z-10 pointer-events-auto"
         onClick={onClose}
+        onWheel={(e) => e.stopPropagation()}
         aria-hidden="true"
       />
     </div>

@@ -113,6 +113,7 @@ export default function ClueSearch({ clues = [], onSelect }: Props) {
     onSelect?.(cid);
     setQ("");
     setActiveIndex(-1);
+    setFocused(false);
   }
 
   function highlightMatch(text: string) {
