@@ -547,6 +547,80 @@ export const usePowerUp = async (req: Request, res: Response) => {
   }
 };
 
+export const getCluesWithPassword = async (req: Request, res: Response) => {
+  try {
+    const { password } = req.body;
+
+    if (!password) {
+      return res.status(400).json({
+        status: "0",
+        message: "Password required",
+      });
+    }
+
+    // 1️⃣ Verify password from Firestore
+    const credsRef = db.collection("admin_access").doc("monitoring_creds");
+    const credsDoc = await credsRef.get();
+
+    if (!credsDoc.exists) {
+      return res.status(500).json({
+        status: "0",
+        message: "System config missing",
+      });
+    }
+
+    const storedPassword = credsDoc.data()?.clue_password;
+
+    if (!storedPassword) {
+      return res.status(500).json({
+        status: "0",
+        message: "Clue password not configured",
+      });
+    }
+
+    if (password !== storedPassword) {
+      return res.status(401).json({
+        status: "0",
+        message: "Invalid password",
+      });
+    }
+
+    // 2️⃣ Fetch clues
+    const cluesSnapshot = await db.collection("clues").get();
+
+    const clues: any[] = [];
+
+    cluesSnapshot.forEach((doc) => {
+      const data = doc.data();
+
+      clues.push({
+        id: doc.id,
+        cid: data.cid,
+        clue: data.clue,
+        clue_type: data.clue_type || "text",
+        hint1: data.hint1 ?? "",
+        hint1_type: data.hint1_type || "text",
+        hint2: data.hint2 ?? "",
+        hint2_type: data.hint2_type || "text",
+        location: data.location || null,
+        updated_at: data.updated_at || null,
+      });
+    });
+
+    return res.json({
+      status: "1",
+      message: "Clues fetched",
+      clues,
+    });
+
+  } catch (error) {
+    console.error("Get Clues Error:", error);
+    return res.status(500).json({
+      status: "0",
+      message: "Server error",
+    });
+  }
+};
 
 // HELPERS
 const isTeamFrozen = (teamData: any): { isFrozen: boolean; remaining: number } => {

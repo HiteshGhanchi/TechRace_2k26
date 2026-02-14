@@ -9,6 +9,7 @@ import pinSvg from "./assets/pin.svg";
 import MapSearch from "./MapSearch";
 import FocusedTeamPanel from "./FocusedTeamPanel";
 import MapStreamingIndicator from "./MapStreamingIndicator";
+import SecureClueControl from "./SecureClueControl";
 
 interface Props {
   teams: Record<string, Team>;
@@ -25,6 +26,10 @@ interface Props {
     bearing: number;
   };
   setCamera: (c: any) => void;
+  onRevealClues: () => Promise<void>;
+  onHideClues: () => void;
+  clues: Record<string, any>;
+  cluesUnlocked: boolean;
 }
 
 /* Color palette and helper (keeps parity with LeafletMap) */
@@ -155,11 +160,15 @@ export default function MapLibreMap({
   isLeaderboardOpen,
   onError,
   camera,
-  setCamera
+  setCamera,
+  onHideClues,
+  clues,
+  cluesUnlocked,
 }: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const markersRef = useRef<Record<string, maplibregl.Marker>>({});
+  const clueMarkerRefs = useRef<Record<string, maplibregl.Marker>>({});
 
   // initialize map
   useEffect(() => {
@@ -208,6 +217,8 @@ export default function MapLibreMap({
       // cleanup markers & map
       Object.values(markersRef.current).forEach((m) => m.remove());
       markersRef.current = {};
+      Object.values(clueMarkerRefs.current).forEach((m) => m.remove());
+      clueMarkerRefs.current = {};
       mapRef.current?.remove();
       mapRef.current = null;
     };
@@ -328,6 +339,32 @@ export default function MapLibreMap({
     }
   }, [focusedTeamId]);
 
+  // Parent clue markers (from MapSection clues / cluesUnlocked)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    Object.values(clueMarkerRefs.current).forEach((m) => m.remove());
+    clueMarkerRefs.current = {};
+
+    if (!cluesUnlocked) return;
+
+    const entries = Array.isArray(clues)
+      ? clues.map((c: any, i: number) => [String(i), c] as const)
+      : Object.entries(clues);
+    entries.forEach(([id, clue]) => {
+      if (!clue?.location) return;
+      const lngLat: [number, number] = [clue.location.long, clue.location.lat];
+      const popup = new maplibregl.Popup({ offset: 12 })
+        .setHTML(`<strong>Clue ${clue.cid ?? id}</strong><br/>${clue.clue ?? ""}`);
+      const marker = new maplibregl.Marker()
+        .setLngLat(lngLat)
+        .setPopup(popup)
+        .addTo(map);
+      clueMarkerRefs.current[id] = marker;
+    });
+  }, [cluesUnlocked, clues]);
+
   return (
     <div className="w-full h-full relative">
       {/* Map container */}
@@ -348,6 +385,11 @@ export default function MapLibreMap({
 
       {/* MapLibre-specific controls*/}
       <MapLibreControls mapRef={mapRef} teams={teams} />
+
+      <SecureClueControl
+        onHideClues={onHideClues}
+        mapLibreRef={mapRef}
+      />
 
     </div>
   );
