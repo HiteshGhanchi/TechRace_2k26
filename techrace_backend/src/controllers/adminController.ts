@@ -43,12 +43,12 @@ export const adminLogin = async (req: Request, res: Response) => {
 
     // 3. Password Rotation (Warning: This changes the password every time!)
     // If you are testing, you might want to COMMENT THIS OUT temporarily.
-    const newPassword = generateNewPassword();
-    await credsRef.update({
-      [cidStr]: newPassword
-    });
+    // const newPassword = generateNewPassword();
+    // await credsRef.update({
+    //   [cidStr]: newPassword
+    // });
 
-    console.log(`[Security] Password for ID ${cidStr} rotated: ${storedPassword} -> ${newPassword}`);
+    // console.log(`[Security] Password for ID ${cidStr} rotated: ${storedPassword} -> ${newPassword}`);
 
     const role = cidStr === "0" ? "admin" : "volunteer";
     
@@ -219,11 +219,9 @@ export const startGame = async (req: Request, res: Response) => {
     Object.keys(teams).forEach((tid) => {
       // Only start teams that are ready
       if (teams[tid].state === "WaitingForGameStart") {
-        const randomRoute = Math.floor(Math.random() * totalRoutes) + 1;
         updates[`${tid}/state`] = "Playing";
         updates[`${tid}/prev_clue_solved_timestamp`] = gameStartTime;
-        updates[`${tid}/route`] = randomRoute;
-        updates[`${tid}/cid`] = `1${randomRoute}`;
+        updates[`${tid}/cid`] = `1${teams[tid].route}`;
         count++;
       }
     });
