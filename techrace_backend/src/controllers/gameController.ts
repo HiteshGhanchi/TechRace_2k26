@@ -245,11 +245,11 @@ export const usePowerUp = async (req: Request, res: Response) => {
     const myData = mySnap.val();
     const balance = myData.balance || 0;
 
-    const teamRef = rtdb.ref(`teams/${target_tid}`);
-    const teamSnap = await teamRef.once('value');
-    if (!teamSnap.exists()) return res.status(404).json({ status: "0", message: "Enemy Team not found" })
-    let teamData = teamSnap.val();
-    teamData = await cleanUpTeamState(teamRef, teamData);
+    // const teamRef = rtdb.ref(`teams/${target_tid}`);
+    // const teamSnap = await teamRef.once('value');
+    // if (!teamSnap.exists()) return res.status(404).json({ status: "0", message: "Enemy Team not found" })
+    // let teamData = teamSnap.val();
+    // teamData = await cleanUpTeamState(teamRef, teamData);
 
     
 
