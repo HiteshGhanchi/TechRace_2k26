@@ -38,4 +38,4 @@ Route 2 = Quadrangle → SPJIMR mess → Mandir → Library → Gymkhana. Your t
 
 ## Before every demo
 - Open the dashboard and log in; open the participant app and check the clue screen loads.
-- If the backend is rebuilt or its URL changes: `./run_demo.sh --set-base-url https://<new-url>`.
+- Backend URL is permanent: https://techrace-api.hiteshghanchi87.workers.dev (Cloudflare Worker -> EC2). If the EC2 IP changes, update `edge_proxy/worker.js` and run `npx wrangler@3 deploy` in `edge_proxy`.
