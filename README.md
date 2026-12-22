@@ -5,14 +5,18 @@ TechRace is a geo-location-based scavenger hunt with two Flutter apps (Participa
 ## Download the apps
 
 Latest APKs: [Releases](https://github.com/HiteshGhanchi/TechRace_2k26/releases/latest)
-- `TechRace-participant.apk` - participant app
-- `TechRace-volunteer-admin.apk` - volunteer/admin app
+- `TechRace.apk` - participant app
+- `TechAdmin.apk` - volunteer/admin app
 
 Enable "install unknown apps" on Android to sideload. New release: push a `v*` tag or run the *Release APKs* workflow.
 
 ## Demo
 
-[Watch the phone-app walkthrough](docs/demo/phone_demo.mp4) (2.5 min) | [Watch the live monitoring dashboard](docs/demo/dashboard_demo.mp4) (4.5 min)
+Click a preview to open the full video (also in [`docs/demo/`](docs/demo)).
+
+| Phone apps (2.5 min) | Live monitoring dashboard (4.5 min) |
+|---|---|
+| [![Phone demo](docs/demo/phone_preview.gif)](docs/demo/phone_demo.mp4) | [![Dashboard demo](docs/demo/dashboard_preview.gif)](docs/demo/dashboard_demo.mp4) |
 
 Recorded against the live deployment (Cloudflare Worker -> AWS EC2 -> Firebase) with simulated rival teams. Rerun it yourself with [DEMO.md](DEMO.md).
 
@@ -43,7 +47,6 @@ Recorded against the live deployment (Cloudflare Worker -> AWS EC2 -> Firebase) 
 | Data | Firebase Firestore + Realtime Database |
 | Apps | [APK downloads](https://github.com/HiteshGhanchi/TechRace_2k26/releases/latest) |
 
-Note: the participant map uses OpenStreetMap tiles. Use a keyed tile provider (e.g. MapTiler) for real events.
 
 ## System Architecture
 

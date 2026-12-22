@@ -42,8 +42,8 @@ jobs:
           flutter build apk --release --flavor participant -t lib/main_participant.dart --dart-define=FIREBASE_APP_ID=$P_APP
           flutter build apk --release --flavor volunteer -t lib/main_volunteer.dart --dart-define=FIREBASE_APP_ID=$V_APP
           mkdir -p ../dist
-          cp build/app/outputs/flutter-apk/app-participant-release.apk ../dist/TechRace-participant.apk
-          cp build/app/outputs/flutter-apk/app-volunteer-release.apk ../dist/TechRace-volunteer-admin.apk
+          cp build/app/outputs/flutter-apk/app-participant-release.apk ../dist/TechRace.apk
+          cp build/app/outputs/flutter-apk/app-volunteer-release.apk ../dist/TechAdmin.apk
 
       - name: Publish GitHub Release
         env:
@@ -53,4 +53,4 @@ jobs:
           gh release view "$TAG" >/dev/null 2>&1 \
             && gh release upload "$TAG" dist/*.apk --clobber \
             || gh release create "$TAG" dist/*.apk --title "TechRace $TAG" \
-                 --notes "Participant app (TechRace-participant.apk) and Volunteer/Admin app (TechRace-volunteer-admin.apk). Enable 'install unknown apps' on Android to sideload."
+                 --notes "TechRace.apk = participant app; TechAdmin.apk = volunteer/admin app. Enable 'install unknown apps' on Android to sideload."
