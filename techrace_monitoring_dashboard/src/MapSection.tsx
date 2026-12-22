@@ -1,6 +1,6 @@
 import { useState } from "react";
 import LeafletMap from "./LeafletMap";
-import MapLibreMap from "./MaplibreMap";
+import MapLibreMap from "./MapLibreMap";
 import type { Team } from "./types";
 
 interface Props {
