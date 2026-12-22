@@ -1,9 +1,10 @@
+import os
 import pandas as pd
 import requests
 
-BASE_URL = "https://techrace-backend-production-4b2f.up.railway.app/api" 
-ADMIN_ID = "0"
-ADMIN_PASSWORD = "651" 
+BASE_URL = os.environ.get("BASE_URL", "http://localhost:5000/api")
+ADMIN_ID = os.environ.get("ADMIN_ID", "0")
+ADMIN_PASSWORD = os.environ["ADMIN_PASSWORD"]
 
 def get_admin_token():
     try:

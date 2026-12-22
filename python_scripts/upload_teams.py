@@ -1,3 +1,4 @@
+import os
 import pandas as pd
 import requests
 import smtplib
@@ -8,9 +9,9 @@ from email.mime.multipart import MIMEMultipart
 
 # 1. Load Secrets from .env file (SAFETY FIRST!)
 
-BASE_URL = "https://techrace-backend-production-4b2f.up.railway.app/api" # Updated to your new domain
-ADMIN_ID = "0"
-ADMIN_PASSWORD = "470"
+BASE_URL = os.environ.get("BASE_URL", "http://localhost:5000/api")
+ADMIN_ID = os.environ.get("ADMIN_ID", "0")
+ADMIN_PASSWORD = os.environ["ADMIN_PASSWORD"]
 
 # Email Config
 SMTP_SERVER = "smtp.gmail.com"
