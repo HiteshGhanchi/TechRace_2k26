@@ -28,15 +28,16 @@ class MapWidget extends StatelessWidget {
       children: [
         // 1. Dark Theme Tiles
         ColorFiltered(
+          // OpenStreetMap tiles are light; invert + tint them to match the dark theme.
           colorFilter: ColorFilter.matrix([
-            0.21, 0.72, 0.07, 0, 0,  
-            0.21, 0.72, 0.07, 0, 0,  
-            0.21, 0.72, 0.07, 0, 50, 
-            0,    0,    0,    1, 0,  
+            -0.17, -0.57, -0.06, 0, 215,
+            -0.17, -0.57, -0.06, 0, 220,
+            -0.17, -0.57, -0.06, 0, 240,
+            0,     0,     0,     1, 0,
           ]),
           child: TileLayer(
-            urlTemplate: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-            subdomains: ['a', 'b', 'c', 'd'],
+            urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+            maxNativeZoom: 19,
             userAgentPackageName: 'com.techrace.app',
           ),
         ),
