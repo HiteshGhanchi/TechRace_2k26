@@ -2,6 +2,14 @@
 
 TechRace is a geo-location-based scavenger hunt with two Flutter apps (Participant, Volunteer/Admin), a Node.js/Express backend in TypeScript, and Firebase for Auth + data. This README serves as an educational guide, operational runbook, and technical setup reference.
 
+## Download the apps
+
+Latest APKs: [Releases](https://github.com/HiteshGhanchi/TechRace_2k26/releases/latest)
+- `TechRace-participant.apk` - participant app
+- `TechRace-volunteer-admin.apk` - volunteer/admin app
+
+Enable "install unknown apps" on Android to sideload. New release: push a `v*` tag or run the *Release APKs* workflow.
+
 ## System Architecture
 
 - Core Stack
