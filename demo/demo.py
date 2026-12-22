@@ -283,8 +283,9 @@ def main():
     ap.add_argument("--start-in", type=float, default=5, help="minutes until game start (default 5)")
     ap.add_argument("--manual-start", action="store_true", help="don't auto-start; press Start in the volunteer app")
     ap.add_argument("--checkin-me", action="store_true", help="pre check-in your own team (default: you do it in the volunteer app)")
-    ap.add_argument("--speed", type=float, default=8, help="bot speed in m/s (default 8, about 3 min per race)")
+    ap.add_argument("--speed", type=float, default=5, help="bot speed in m/s (default 5, about 4-5 min per race)")
     ap.add_argument("--auto-freeze-me", type=int, default=0, help="seconds after start when BOT2 freezes you (0=off)")
+    ap.add_argument("--unfreeze-after", type=int, default=45, help="seconds before a frozen bot is released so it resumes on the dashboard (0=never, default 45)")
     ap.add_argument("--no-seed", action="store_true", help="skip reseeding; just run bots")
     ap.add_argument("--set-base-url", help="write this backend URL into Firebase base_url (e.g. https://x.workers.dev)")
     ap.add_argument("--api", help="override backend base (e.g. http://localhost:5000/api)")
@@ -318,6 +319,7 @@ def main():
     start_at = time.time() + args.start_in * 60
     started = False
     frozen_at = None
+    frozen_seen = {}
     print("\n  Teams:   " + ", ".join(f"{t} ({v[0]})" for t, v in TEAMS.items()))
     print(f"  You:     login {YOU} / {TEAMS[YOU][2]}   (participant app)")
     print(f"  Staff:   admin id 0 (your password) or station ids 11..51 / 12..52 with {VOLUNTEER_PASSWORD}")
@@ -353,6 +355,16 @@ def main():
             if is_started and not started:
                 started = True
                 frozen_at = time.time() + args.auto_freeze_me if args.auto_freeze_me else None
+            if args.unfreeze_after:
+                teams = rtdb.reference("teams").get() or {}
+                for tid in BOTS:
+                    if is_frozen(teams.get(tid, {})):
+                        seen = frozen_seen.setdefault(tid, time.time())
+                        if time.time() - seen >= args.unfreeze_after:
+                            unfreeze(tid)
+                            frozen_seen.pop(tid, None)
+                    else:
+                        frozen_seen.pop(tid, None)
             if frozen_at and time.time() >= frozen_at:
                 frozen_at = None
                 attack(api, "BOT2", YOU)

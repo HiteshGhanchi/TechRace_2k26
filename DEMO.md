@@ -8,7 +8,7 @@ Resets everything (clues, teams, stations, start time) and launches 4 simulated 
 Needs the Firebase service-account key at `~/.techrace/sa.json` (never committed).
 
 Useful flags: `--start-in 5` (minutes to start), `--manual-start` (you press Start in the volunteer app),
-`--checkin-me` (pre check-in your team), `--speed 8` (bot m/s), `--auto-freeze-me 90` (a bot freezes you 90 s after start).
+`--checkin-me` (pre check-in your team), `--speed 5` (bot m/s), `--unfreeze-after 45` (seconds until a frozen bot is released), `--auto-freeze-me 90` (a bot freezes you 90 s after start).
 
 ## Logins
 | Who | App | ID | Password |
