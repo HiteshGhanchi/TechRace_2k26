@@ -62,3 +62,4 @@ python_scripts/teams.csv
 
 # demo tooling
 demo/.venv/
+demo/video/

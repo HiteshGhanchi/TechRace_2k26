@@ -170,7 +170,7 @@ def seed(api, fs, token, start_in, checkin_me):
                                            "email": f"{tid.lower()}@example.com", "phone": "9999999999", "name2": ""}, token)
         if c != 201:
             sys.exit(f"add-user {tid} failed: {j}")
-        upd = {"route": route, "balance": 500, "has_freeze_card": tid in (YOU, "BOT2")}
+        upd = {"route": route, "balance": 99999 if tid == YOU else 500, "has_freeze_card": tid in (YOU, "BOT2")}
         if tid != YOU:
             upd.update(last_lat=START[0], last_lng=START[1])
         rtdb.reference(f"teams/{tid}").update(upd)
