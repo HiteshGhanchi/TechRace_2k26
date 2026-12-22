@@ -59,3 +59,6 @@ python_scripts/upload_clues.py
 python_scripts/upload_teams.py
 python_scripts/clues.csv
 python_scripts/teams.csv
+
+# demo tooling
+demo/.venv/
