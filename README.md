@@ -10,6 +10,41 @@ Latest APKs: [Releases](https://github.com/HiteshGhanchi/TechRace_2k26/releases/
 
 Enable "install unknown apps" on Android to sideload. New release: push a `v*` tag or run the *Release APKs* workflow.
 
+## Demo
+
+[Watch the phone-app walkthrough](docs/demo/phone_demo.mp4) (2.5 min) | [Watch the live monitoring dashboard](docs/demo/dashboard_demo.mp4) (4.5 min)
+
+Recorded against the live deployment (Cloudflare Worker -> AWS EC2 -> Firebase) with simulated rival teams. Rerun it yourself with [DEMO.md](DEMO.md).
+
+**Participant app** (Flutter, Android emulator)
+
+| Login | Clue + live map | Black Market power-ups | Freeze a rival |
+|---|---|---|---|
+| ![](docs/screenshots/01-participant-login.png) | ![](docs/screenshots/02-clue-and-map.png) | ![](docs/screenshots/03-black-market.png) | ![](docs/screenshots/04-freeze-success.png) |
+
+**Volunteer app** (station validation: QR scan or manual team ID)
+
+| Station | Validated |
+|---|---|
+| ![](docs/screenshots/05-volunteer-station.png) | ![](docs/screenshots/06-volunteer-validated.png) |
+
+**Monitoring dashboard** (React + Vite on Cloudflare Pages, live from Firebase Realtime DB)
+
+![](docs/screenshots/07-dashboard-focus.png)
+![](docs/screenshots/08-dashboard-bot-frozen.png)
+![](docs/screenshots/09-dashboard-your-team-frozen.png)
+
+### Live deployment
+
+| Part | Where |
+|---|---|
+| Dashboard | https://techrace-dashboard.pages.dev |
+| API | https://techrace-api.hiteshghanchi87.workers.dev (Cloudflare Worker proxying to Node/Express in Docker on AWS EC2) |
+| Data | Firebase Firestore + Realtime Database |
+| Apps | [APK downloads](https://github.com/HiteshGhanchi/TechRace_2k26/releases/latest) |
+
+Note: the participant map uses OpenStreetMap tiles. Use a keyed tile provider (e.g. MapTiler) for real events.
+
 ## System Architecture
 
 - Core Stack
